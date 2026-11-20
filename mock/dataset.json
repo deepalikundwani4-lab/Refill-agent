@@ -1,0 +1,332 @@
+{
+  "now": "2026-09-01T12:00:00Z",
+  "patients": [
+    {
+      "patientId": "pat_001",
+      "firstName": "Alice",
+      "lastName": "Nguyen",
+      "dob": "1988-03-12",
+      "phone": "415-555-1234",
+      "zip": "94107",
+      "currentPharmacyId": "ph_003",
+      "medications": [
+        {
+          "medId": "m_happy",
+          "name": "Lisinopril 10mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 3,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_002",
+      "firstName": "Jamal",
+      "lastName": "Nguyen",
+      "dob": "1946-05-02",
+      "phone": "415-555-2235",
+      "zip": "94118",
+      "currentPharmacyId": "ph_002",
+      "medications": [
+        {
+          "medId": "m_cii",
+          "name": "Methylphenidate 20mg",
+          "isControlled": true,
+          "schedule": "CII",
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 0,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_003",
+      "firstName": "Jamal",
+      "lastName": "Vargas",
+      "dob": "1974-01-13",
+      "phone": "415-555-2001",
+      "zip": "94107",
+      "currentPharmacyId": "ph_004",
+      "medications": [
+        {
+          "medId": "m_exp",
+          "name": "Atorvastatin 40mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 0,
+          "rxExpirationDate": "2026-08-02",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_004",
+      "firstName": "Nadia",
+      "lastName": "Ueda",
+      "dob": "1988-08-20",
+      "phone": "415-555-6289",
+      "zip": "94107",
+      "currentPharmacyId": "ph_004",
+      "medications": [
+        {
+          "medId": "m_early",
+          "name": "Alprazolam 0.5mg",
+          "isControlled": true,
+          "schedule": "CIV",
+          "lastFilledDate": "2026-08-28",
+          "daysSupply": 30,
+          "refillsRemaining": 2,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        },
+        {
+          "medId": "m_ok",
+          "name": "Metformin 500mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 5,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_005",
+      "firstName": "Frank",
+      "lastName": "Walsh",
+      "dob": "1968-12-06",
+      "phone": "415-555-1031",
+      "zip": "94107",
+      "currentPharmacyId": "ph_001",
+      "medications": [
+        {
+          "medId": "m_ctrl_ok",
+          "name": "Lorazepam 1mg",
+          "isControlled": true,
+          "schedule": "CIV",
+          "lastFilledDate": "2026-08-03",
+          "daysSupply": 30,
+          "refillsRemaining": 3,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_006",
+      "firstName": "Frank",
+      "lastName": "Alvarez",
+      "dob": "1962-10-25",
+      "phone": "415-555-1941",
+      "zip": "94107",
+      "currentPharmacyId": "ph_001",
+      "medications": [
+        {
+          "medId": "m_warf_stale",
+          "name": "Warfarin 5mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 4,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": {
+            "type": "INR",
+            "withinDays": 30
+          }
+        }
+      ],
+      "labs": [
+        {
+          "type": "INR",
+          "value": "2.4",
+          "takenDate": "2026-06-30"
+        }
+      ]
+    },
+    {
+      "patientId": "pat_007",
+      "firstName": "Carla",
+      "lastName": "Nguyen",
+      "dob": "1951-12-14",
+      "phone": "415-555-8993",
+      "zip": "94122",
+      "currentPharmacyId": "ph_002",
+      "medications": [
+        {
+          "medId": "m_warf_ok",
+          "name": "Warfarin 5mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 4,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": {
+            "type": "INR",
+            "withinDays": 30
+          }
+        }
+      ],
+      "labs": [
+        {
+          "type": "INR",
+          "value": "2.6",
+          "takenDate": "2026-08-22"
+        }
+      ]
+    },
+    {
+      "patientId": "pat_008",
+      "firstName": "Leo",
+      "lastName": "Nguyen",
+      "dob": "1949-11-09",
+      "phone": "415-555-0148",
+      "zip": "94107",
+      "currentPharmacyId": "ph_001",
+      "medications": [
+        {
+          "medId": "m_twin_a",
+          "name": "Amlodipine 5mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 2,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_009",
+      "firstName": "Leo",
+      "lastName": "Nguyen",
+      "dob": "1949-11-09",
+      "phone": "415-555-3553",
+      "zip": "94112",
+      "currentPharmacyId": "ph_001",
+      "medications": [
+        {
+          "medId": "m_twin_b",
+          "name": "Omeprazole 20mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 1,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_010",
+      "firstName": "Jamal",
+      "lastName": "Alvarez",
+      "dob": "1993-01-23",
+      "phone": "415-555-4009",
+      "zip": "94107",
+      "currentPharmacyId": "ph_003",
+      "medications": [
+        {
+          "medId": "m_fill_0",
+          "name": "Sertraline 50mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 3,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_011",
+      "firstName": "Mona",
+      "lastName": "Okafor",
+      "dob": "1957-05-19",
+      "phone": "415-555-6974",
+      "zip": "94112",
+      "currentPharmacyId": "ph_004",
+      "medications": [
+        {
+          "medId": "m_fill_1",
+          "name": "Losartan 50mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 4,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    },
+    {
+      "patientId": "pat_012",
+      "firstName": "Carla",
+      "lastName": "Vargas",
+      "dob": "1989-10-23",
+      "phone": "415-555-8284",
+      "zip": "94110",
+      "currentPharmacyId": "ph_002",
+      "medications": [
+        {
+          "medId": "m_fill_2",
+          "name": "Sertraline 50mg",
+          "isControlled": false,
+          "schedule": null,
+          "lastFilledDate": "2026-08-12",
+          "daysSupply": 90,
+          "refillsRemaining": 4,
+          "rxExpirationDate": "2027-02-28",
+          "requiresRecentLab": null
+        }
+      ],
+      "labs": []
+    }
+  ],
+  "pharmacies": [
+    {
+      "pharmacyId": "ph_001",
+      "name": "Bay Pharmacy",
+      "address": "123 Market St, San Francisco, CA 94103"
+    },
+    {
+      "pharmacyId": "ph_002",
+      "name": "Mission Rx",
+      "address": "456 Valencia St, San Francisco, CA 94110"
+    },
+    {
+      "pharmacyId": "ph_003",
+      "name": "Sunset Drugs",
+      "address": "789 Irving St, San Francisco, CA 94122"
+    },
+    {
+      "pharmacyId": "ph_004",
+      "name": "Marina Health Pharmacy",
+      "address": "321 Chestnut St, San Francisco, CA 94123"
+    }
+  ]
+}
