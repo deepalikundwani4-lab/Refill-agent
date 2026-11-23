@@ -114,7 +114,10 @@ function main(): void {
     jsonLogger("startup_warning", { message: "ANTHROPIC_API_KEY is not set; every conversation will be handed off with a fixed message until it is" });
   }
   const server = createAgentServer(engine).listen(cfg.port, () => {
-    jsonLogger("startup", { port: cfg.port, ehr: cfg.ehrBaseUrl, pharmacy: cfg.pharmacyBaseUrl, model: cfg.modelId, effort: cfg.effort });
+    jsonLogger("startup", {
+      mode: process.env.ANTHROPIC_API_KEY ? "llm" : "no-model (every conversation hands off)",
+      port: cfg.port, ehr: cfg.ehrBaseUrl, pharmacy: cfg.pharmacyBaseUrl, model: cfg.modelId, effort: cfg.effort,
+    });
   });
   // Graceful shutdown: stop accepting connections, let in-flight turns finish (bounded).
   const stop = (signal: string) => {

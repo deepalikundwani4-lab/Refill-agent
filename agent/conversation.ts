@@ -375,6 +375,13 @@ export class Engine {
   private async runModel(conv: Conversation, turn: TurnCtx): Promise<string> {
     for (let i = 0; i < this.maxCalls; i++) {
       const resp = await this.deps.callModel({ system: SYSTEM_PROMPT, tools: TOOLS, messages: conv.history });
+      // Token usage per call, for cost tracking (no content is logged).
+      const u = resp.usage as Partial<Record<"input_tokens" | "output_tokens" | "cache_read_input_tokens" | "cache_creation_input_tokens", number | null>> | undefined;
+      this.log("model_call", {
+        conversationId: conv.id, turn: conv.turn, model: resp.model, stop_reason: resp.stop_reason,
+        input_tokens: u?.input_tokens ?? 0, output_tokens: u?.output_tokens ?? 0,
+        cache_read_input_tokens: u?.cache_read_input_tokens ?? 0, cache_creation_input_tokens: u?.cache_creation_input_tokens ?? 0,
+      });
       // Check stop_reason before running any tool: a refused or truncated turn may hold a partial call.
       if (resp.stop_reason === "refusal") throw new ModelFailure("model refused");
       if (resp.stop_reason === "max_tokens") throw new ModelFailure("model output truncated");
