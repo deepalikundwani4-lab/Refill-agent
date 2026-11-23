@@ -110,8 +110,8 @@ function main(): void {
     pharmacy: createPharmacyDirectory(cfg.pharmacyBaseUrl, cfg.pharmacyApiKey, cfg.upstreamTimeoutMs),
     callModel: createAnthropicModel(cfg),
   });
-  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-    jsonLogger("startup_warning", { message: "ANTHROPIC_API_KEY is not set; model calls will fail and every conversation will be handed off" });
+  if (!process.env.ANTHROPIC_API_KEY) {
+    jsonLogger("startup_warning", { message: "ANTHROPIC_API_KEY is not set; every conversation will be handed off with a fixed message until it is" });
   }
   createAgentServer(engine).listen(cfg.port, () => {
     jsonLogger("startup", { port: cfg.port, ehr: cfg.ehrBaseUrl, pharmacy: cfg.pharmacyBaseUrl, model: cfg.modelId, effort: cfg.effort });

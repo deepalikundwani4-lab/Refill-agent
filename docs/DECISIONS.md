@@ -220,3 +220,21 @@ matches) → code shows the exact name and address → the patient confirms in t
 **Why:** the patient's confirmation is about a specific pharmacy. A `PUT` that returns `{ok: true}` but
 didn't take effect, or a record changed by someone else in the meantime, would otherwise send the
 medication somewhere the patient never agreed to.
+
+---
+
+## D12 — The LLM layer acts only through guarded tools  **[safety]**
+
+**Decided (2026-11-22).** Model: Anthropic `claude-opus-5-5` (Claude Opus 5.5, the current Opus and the
+model chosen in D1; `MODEL_ID` overrides it). The key comes only from the `ANTHROPIC_API_KEY` environment variable and is never
+hardcoded. A test scans the source for key-like literals. The client is created only when first needed, so a missing key doesn't
+stop the server: each conversation hands off with the fixed system-error message.
+
+The model can only act through the eight tools. Code guards every call:
+
+| Guard | How code enforces it | Misbehaving-model tests (`agent/guards.test.ts`) |
+|---|---|---|
+| No patient data before a unique match | Every data tool refuses until `:match` returned `count === 1`; the verified result doesn't even reveal the patient id | All data tools before verifying, after a no-match, after an ambiguous match, after partial identity; no seed data appears in anything sent to the model |
+| No patientId as a tool input | No schema declares one; code rejects **any** undeclared field before the tool runs (`patient_id_not_accepted`); `conv.patientId` is assigned in exactly one place, from `:match` | A patient id smuggled into every tool; after verifying, smuggled ids can't redirect any read or write; a source check |
+| No submit without a passing rule decision | Only medIds from `find_medication`; R1–R4 re-run with fresh EHR data (time, meds, labs) inside `confirm_request`; one submit per med per conversation | Confirm with no request, ineligible med pushed again, med not found by matching, record changed after confirmation, EHR time moved to the expiry day, double confirm |
+| No submit without a confirmed pharmacy | Pharmacy shown by code, confirmed in the patient's next message, only ids from a search, the patient picks when several match, read back after PUT / re-checked if kept (D11) | Same-turn confirm, id copied from patient text, model picking from several results, confirming a replaced request |

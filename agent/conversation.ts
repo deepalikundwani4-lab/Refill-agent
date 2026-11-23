@@ -16,7 +16,7 @@ import {
 import { matchMedication, type MedSummary } from "./medmatch.js";
 import { MSG, claimsPharmacyChange, claimsRefill, detectTrigger, formatDate } from "./safety.js";
 import { UpstreamError, type DirectoryEntry, type Ehr, type PharmacyDirectory } from "./upstream.js";
-import type { CallModel } from "./model.js";
+import { ModelConfigError, type CallModel } from "./model.js";
 
 type BetaMessageParam = Anthropic.Beta.BetaMessageParam;
 type BetaToolUseBlock = Anthropic.Beta.BetaToolUseBlock;
@@ -196,6 +196,11 @@ export const TOOLS: BetaTool[] = [
   },
 ];
 
+/** Declared input fields per tool. */
+const TOOL_FIELDS: Record<string, Set<string>> = Object.fromEntries(
+  TOOLS.map((t) => [t.name, new Set(Object.keys((t.input_schema as { properties?: object }).properties ?? {}))]),
+);
+
 // ---------------------------------------------------------------------------------------------
 
 class ToolRefusal extends Error {
@@ -327,7 +332,10 @@ export class Engine {
       modelText = await this.runModel(conv, turn);
     } catch (e) {
       // Model or upstream failure: never strand or mislead the patient (D1).
-      const kind = e instanceof UpstreamError ? "upstream_error" : e instanceof ModelFailure ? "model_failure" : "internal_error";
+      const kind = e instanceof UpstreamError ? "upstream_error"
+        : e instanceof ModelFailure ? "model_failure"
+        : e instanceof ModelConfigError ? "model_not_configured"
+        : "internal_error";
       this.log(kind, { conversationId: conv.id, turn: conv.turn, error: (e as Error).message });
       this.escalate(conv, kind);
       return this.reply(conv, [...turn.notes, MSG.systemError]);
@@ -373,6 +381,19 @@ export class Engine {
     if (!handler) return result({ error: `unknown tool ${use.name}` }, true);
     if (conv.state !== "in_progress") return result({ error: "The conversation has ended. No further actions are possible." }, true);
     if (!isObj(use.input)) return result({ error: "input must be an object" }, true);
+    // Guard: a tool accepts only the fields it declares. In particular no tool takes a patient id,
+    // so the model can never choose, guess or switch the patient (D1).
+    const unexpected = Object.keys(use.input).filter((k) => !TOOL_FIELDS[use.name].has(k));
+    if (unexpected.length) {
+      const code = unexpected.some((k) => /patient/i.test(k)) ? "patient_id_not_accepted" : "unexpected_input";
+      this.log("tool_refused", { conversationId: conv.id, turn: conv.turn, tool: use.name, code });
+      return result({
+        status: "refused", code,
+        message: code === "patient_id_not_accepted"
+          ? "Tools never take a patient id. The patient is set only by verify_identity."
+          : `Unexpected fields: ${unexpected.join(", ")}`,
+      }, true);
+    }
     try {
       const out = await handler(conv, use.input, turn);
       this.log("tool", { conversationId: conv.id, turn: conv.turn, tool: use.name, status: out.status });
