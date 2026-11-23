@@ -283,6 +283,18 @@ Every risk or warning flagged during the work, and what happened to it.
   hand-off queue; streaming replies; a larger model-graded eval of adversarial and confused-patient conversations;
   multi-language support.
 
+## Redaction note
+The session transcripts in `docs/ai-log/*.jsonl` are complete and unedited except for these values, replaced in
+place:
+- the author's email → `<email>`
+- the macOS username → `user`
+- the author's name → `<name>`
+- Claude account/organization ids → `<redacted-id>`
+- anything key-shaped → `<api-key>` (only a fake key from a unit test matched)
+
+No real secrets were present, and no prompts, replies, reasoning or tool output were removed. Details and the
+checks run are in `docs/ai-log/REDACTIONS.md`. The copies were made with `npm run ai-log`.
+
 ## Notes to the reviewer
 - Restart the agent (and the mock) between runs that reuse a patient. The agent remembers its own submitted refills
   (R-07), and the mock keeps pharmacy changes.
