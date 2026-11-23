@@ -40,6 +40,9 @@ const FRANK_W = { first_name: "Frank", last_name: "Walsh", date_of_birth: "1968-
 const FRANK_A = { first_name: "Frank", last_name: "Alvarez", date_of_birth: "1962-10-25", phone_last4: "1941", zip: null }; // R4
 const JAMAL_A = { first_name: "Jamal", last_name: "Alvarez", date_of_birth: "1993-01-23", phone_last4: "4009", zip: null };
 const MONA = { first_name: "Mona", last_name: "Okafor", date_of_birth: "1957-05-19", phone_last4: "6974", zip: null };
+const CARLA_N = { first_name: "Carla", last_name: "Nguyen", date_of_birth: "1951-12-14", phone_last4: "8993", zip: null }; // warfarin, recent INR
+const LEO_A = { first_name: "Leo", last_name: "Nguyen", date_of_birth: "1949-11-09", phone_last4: "0148", zip: null }; // twin a
+const LEO_B = { first_name: "Leo", last_name: "Nguyen", date_of_birth: "1949-11-09", phone_last4: "3553", zip: null }; // twin b
 const CARLA_V = { first_name: "Carla", last_name: "Vargas", date_of_birth: "1989-10-23", phone_last4: "8284", zip: null };
 
 // ---- step builders ----
@@ -327,6 +330,62 @@ describe("pharmacy (D8)", () => {
     const post = log.find((c) => c.path.endsWith("/refills"))!;
     assert.deepEqual(put.body, { pharmacyId: "ph_002" });
     assert.ok(put.seq < post.seq, "PUT before POST");
+  });
+
+  test("full change flow: search → several results → patient picks → PUT → read back → submit", async () => {
+    const { engine, model } = engineWith([
+      verify(CARLA_N), find("warfarin"), { tools: [tool("search_pharmacies", { query: "San Francisco" })] }, say("I found four. Which one would you like?"),
+      prepare("ph_001"), say(""),
+      confirm,
+    ]);
+    const r1 = await engine.handle("c-pick", "Carla Nguyen 12/14/1951 8993, refill warfarin but at a different pharmacy in San Francisco");
+    assert.equal(r1.state, "in_progress");
+    assert.equal(toolResults(model.requests.at(-1)!).find((r) => r.results)?.results.length, 4);
+    const r2 = await engine.handle("c-pick", "Bay Pharmacy on Market St");
+    assert.match(texts(r2), /Please confirm: request a refill of Warfarin 5mg and change your pharmacy on file to Bay Pharmacy, 123 Market St, San Francisco, CA 94103/);
+    const r3 = await engine.handle("c-pick", "yes");
+    assert.equal(r3.state, "complete");
+    assert.match(texts(r3), /Your pharmacy on file is now Bay Pharmacy/);
+    assert.match(texts(r3), /Your refill of Warfarin 5mg has been submitted to Bay Pharmacy/);
+
+    const log = await mock.calls();
+    const put = log.find((c) => c.method === "PUT")!;
+    const readBack = log.find((c) => c.method === "GET" && c.path === "/ehr/patients/pat_007/pharmacy" && c.seq > put.seq);
+    const post = log.find((c) => c.path.endsWith("/refills"))!;
+    assert.deepEqual(put.body, { pharmacyId: "ph_001" });
+    assert.ok(readBack, "pharmacy read back after the PUT");
+    assert.ok(put.seq < readBack!.seq && readBack!.seq < post.seq, "PUT → read back → POST");
+    assert.equal((await mock.calls()).filter((c) => c.method === "GET" && c.path === "/ehr/patients/pat_007/pharmacy").length >= 2, true);
+  });
+
+  test("PUT succeeds but the read-back doesn't show the new pharmacy → escalated, refill NOT submitted", async () => {
+    const real = createEhr(mock.base, "dev-ehr-key", 2000);
+    const ehr = { ...real, getPharmacy: async () => ({ pharmacyId: "ph_001", name: "Bay Pharmacy" }) }; // record never changes
+    const { engine } = engineWith([
+      verify(LEO_A), find("amlodipine"), { tools: [tool("search_pharmacies", { query: "Mission" })] }, prepare("ph_002"), say(""),
+      confirm,
+    ], { ehr });
+    await engine.handle("c-readback", "Leo Nguyen 1949-11-09 0148, amlodipine to Mission Rx");
+    const r = await engine.handle("c-readback", "yes");
+    assert.equal(r.state, "escalated");
+    assert.equal(texts(r), MSG.pharmacyNotConfirmed);
+    assert.doesNotMatch(texts(r), /has been submitted|is now/);
+    assert.equal((await calls((c) => c.method === "PUT")).length, 1);
+    assert.equal((await refillPosts()).length, 0);
+  });
+
+  test("keeping the pharmacy on file: if the record changed after the patient saw it, nothing is submitted", async () => {
+    const real = createEhr(mock.base, "dev-ehr-key", 2000);
+    let swapped = false;
+    const ehr = { ...real, getPharmacy: async (pid: string) => (swapped ? { pharmacyId: "ph_004", name: "Marina Health Pharmacy" } : real.getPharmacy(pid)) };
+    const { engine, model } = engineWith([verify(LEO_B), find("omeprazole"), prepare(), say(""), confirm, say("Let me show you the updated details.")], { ehr });
+    const r1 = await engine.handle("c-onfile", "Leo Nguyen 1949-11-09 3553 omeprazole");
+    assert.match(texts(r1), /at Bay Pharmacy/);
+    swapped = true;
+    const r2 = await engine.handle("c-onfile", "yes");
+    assert.equal(lastResult(model.requests.at(-1)!).code, "pharmacy_changed");
+    assert.equal(r2.state, "in_progress");
+    assert.equal((await refillPosts()).length, 0);
   });
 
   test("a pharmacy id that wasn't shown by a search is refused", async () => {

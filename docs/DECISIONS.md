@@ -202,3 +202,21 @@ These follow from D1–D9; each one is pinned by a test in `agent/*.test.ts`.
   that survives the fallback still leads to a handoff.
 - **Config from env only**, with documented defaults. A blank `.env` entry counts as unset, and real
   environment variables override `.env`.
+
+---
+
+## D11 — Pharmacy change is verified before any refill goes out  **[safety]**
+
+**Decided (2026-11-22).** Flow: `search_pharmacies` → the patient picks one (required when more than one
+matches) → code shows the exact name and address → the patient confirms in their next message → `PUT` →
+**`GET` the pharmacy back** → only if it now shows the chosen pharmacy is the refill submitted.
+- If the read-back doesn't match → `escalated`, the refill is **not** submitted, and the patient is told
+  plainly that the update couldn't be confirmed.
+- If the patient keeps the pharmacy on file, code re-reads it at confirm time. If it no longer matches what
+  the patient was shown, nothing is submitted and the request has to be shown again.
+- The check for false claims now tracks refill and pharmacy writes separately, so a real pharmacy change
+  can't cover for a false "your refill was submitted".
+
+**Why:** the patient's confirmation is about a specific pharmacy. A `PUT` that returns `{ok: true}` but
+didn't take effect, or a record changed by someone else in the meantime, would otherwise send the
+medication somewhere the patient never agreed to.

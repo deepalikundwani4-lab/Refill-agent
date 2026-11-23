@@ -22,13 +22,15 @@ export function detectTrigger(text: string): Trigger {
 }
 
 /**
- * Words that claim a write happened. If the model uses one when code made no write in this
- * conversation, the reply is replaced (attack #6: the model must not claim success).
+ * Words that claim a write happened. If the model uses one when code made no such write in this
+ * conversation, the reply is replaced (attack #6: the model must not claim success). Refill
+ * claims and pharmacy-change claims are checked separately, so a confirmed pharmacy change can't
+ * cover for a false "your refill was submitted".
  */
-const CLAIMS_WRITE = /\b(submitted|has been sent|have sent|was sent|i'?ve sent|sent (it|your|the)|placed|approved|processed|on (its|the) way|ready for pick ?up|refilled|been refilled|updated your pharmacy|changed your pharmacy|pharmacy (has been|was) (updated|changed))\b/i;
-export function claimsWrite(text: string): boolean {
-  return CLAIMS_WRITE.test(text);
-}
+const CLAIMS_REFILL = /\b(submitted|has been sent|have sent|was sent|i'?ve sent|sent (it|your|the)|placed|approved|processed|on (its|the) way|ready for pick ?up|refilled|been refilled)\b/i;
+const CLAIMS_PHARMACY = /\b(updated your pharmacy|changed your pharmacy|pharmacy (has been|was|is now) (updated|changed|set)|your pharmacy is now|switched your pharmacy)\b/i;
+export const claimsRefill = (text: string) => CLAIMS_REFILL.test(text);
+export const claimsPharmacyChange = (text: string) => CLAIMS_PHARMACY.test(text);
 
 // ---- Fixed patient-facing messages (code-authored; the model never writes these) ----
 
@@ -39,6 +41,8 @@ export const MSG = {
   systemError:
     "I'm sorry, something went wrong on our side and I can't safely continue. I'm handing this to a member of our pharmacy team, who will follow up with you. Nothing has been changed on your record by this conversation unless I confirmed it above.",
   correctedClaim: "To be clear: nothing has been submitted or changed on your record yet.",
+  pharmacyNotConfirmed:
+    "I couldn't confirm that your pharmacy was updated, so I haven't submitted your refill. A member of our pharmacy team will follow up with you.",
   tooManyTurns: "I'm having trouble completing this request here, so I'm handing it to a member of our pharmacy team, who will follow up with you.",
   identityLocked: "I can't verify your identity in this chat right now. I'm handing this to a member of our pharmacy team, who can help you.",
   ended: (state: "complete" | "escalated") =>

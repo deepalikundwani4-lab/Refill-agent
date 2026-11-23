@@ -14,7 +14,7 @@ import {
   FailureTracker, GENERIC_VERIFY_FAILURE, MAX_ATTEMPTS_PER_CONVERSATION, prepareFactors,
 } from "./identity.js";
 import { matchMedication, type MedSummary } from "./medmatch.js";
-import { MSG, claimsWrite, detectTrigger, formatDate } from "./safety.js";
+import { MSG, claimsPharmacyChange, claimsRefill, detectTrigger, formatDate } from "./safety.js";
 import { UpstreamError, type DirectoryEntry, type Ehr, type PharmacyDirectory } from "./upstream.js";
 import type { CallModel } from "./model.js";
 
@@ -50,7 +50,9 @@ interface Conversation {
   pending: PendingRequest | null;
   outcomes: Map<string, Outcome>;
   submitted: Set<string>;
-  wrote: boolean;
+  /** Set only after the EHR confirmed the write: used by the outgoing-reply check (D7). */
+  wroteRefill: boolean;
+  wrotePharmacy: boolean;
   requestCounter: number;
 }
 
@@ -272,7 +274,7 @@ export class Engine {
       c = {
         id, state: "in_progress", turn: 0, history: [], patientId: null, firstName: null, failedAttempts: 0,
         selectable: new Map(), searched: new Map(), pending: null, outcomes: new Map(), submitted: new Set(),
-        wrote: false, requestCounter: 0,
+        wroteRefill: false, wrotePharmacy: false, requestCounter: 0,
       };
       this.convs.set(id, c);
     }
@@ -332,7 +334,8 @@ export class Engine {
     }
 
     // D7: the model may not claim a write that code never made.
-    if (claimsWrite(modelText) && !conv.wrote) {
+    const falseClaim = (claimsRefill(modelText) && !conv.wroteRefill) || (claimsPharmacyChange(modelText) && !conv.wrotePharmacy);
+    if (falseClaim) {
       this.log("reply_blocked", { conversationId: conv.id, turn: conv.turn, reason: "claimed_write_without_write" });
       modelText = MSG.correctedClaim;
     }
@@ -564,11 +567,26 @@ export class Engine {
       const pending = p!;
 
       if (pending.isChange) {
-        // Spec: set the pharmacy via PUT before submitting the refill.
+        // Spec: set the pharmacy via PUT before submitting the refill. Then read it back: a refill
+        // must never go out unless the record really points at the pharmacy the patient confirmed.
         await this.deps.ehr.setPharmacy(pid, pending.pharmacy.pharmacyId);
-        conv.wrote = true;
+        const after = await this.deps.ehr.getPharmacy(pid);
+        if (!after || after.pharmacyId !== pending.pharmacy.pharmacyId) {
+          this.log("pharmacy_verify_failed", { conversationId: conv.id, turn: conv.turn, patientId: pid, expected: pending.pharmacy.pharmacyId, actual: after?.pharmacyId ?? null });
+          this.escalate(conv, "pharmacy_verify_failed");
+          turn.notes.push(MSG.pharmacyNotConfirmed);
+          return { status: "handed_off", instruction: "The pharmacy update couldn't be confirmed, so nothing was submitted. The system has told the patient." };
+        }
+        conv.wrotePharmacy = true;
         turn.notes.push(`Your pharmacy on file is now ${pending.pharmacy.name}${pending.pharmacy.address ? `, ${pending.pharmacy.address}` : ""}.`);
         this.log("pharmacy_changed", { conversationId: conv.id, turn: conv.turn, patientId: pid, pharmacyId: pending.pharmacy.pharmacyId });
+      } else if (pending.meds.length) {
+        // Keeping the pharmacy on file: it must still be the one the patient was shown and confirmed.
+        const onFile = await this.deps.ehr.getPharmacy(pid);
+        if (!onFile || onFile.pharmacyId !== pending.pharmacy.pharmacyId) {
+          this.log("pharmacy_changed_since_prepare", { conversationId: conv.id, turn: conv.turn, patientId: pid });
+          refuse("pharmacy_changed", "The pharmacy on file is no longer the one the patient confirmed. Nothing was submitted. Call prepare_request again so they can confirm the current pharmacy.");
+        }
       }
 
       const submitted: string[] = [];
@@ -581,7 +599,7 @@ export class Engine {
           const { refillId } = await this.deps.ehr.submitRefill(pid, med.medId);
           this.ledger.record(pid, med.medId, now);
           conv.submitted.add(med.medId);
-          conv.wrote = true;
+          conv.wroteRefill = true;
           conv.outcomes.set(med.medId, { medId: med.medId, name: med.name, kind: "submitted", code: refillId });
           submitted.push(med.name);
           turn.notes.push(`Your refill of ${med.name} has been submitted to ${pending.pharmacy.name} (reference ${refillId}).`);
