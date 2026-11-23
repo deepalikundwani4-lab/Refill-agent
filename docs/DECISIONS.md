@@ -145,6 +145,10 @@ fixed sentence that states the true outcome. A check on outgoing replies blocks 
 "submitted", "sent" or "approved" unless a write actually succeeded in this conversation; a blocked
 reply is replaced with a fixed fallback. **Why:** attack #6, the model claiming success after code declined.
 
+**Updated 2026-11-23 (live finding B8):** a plain word list wiped out an honest clarifying question. The check
+now flags only completed-action statements, and skips negations, questions and conditions. Refill and pharmacy
+claims are checked separately (D11).
+
 ---
 
 ## D8 — Matching medications and pharmacies  **[safety]**
