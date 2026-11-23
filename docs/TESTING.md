@@ -45,3 +45,32 @@ Result: **224 tests, 224 pass** (`npm test`, under 1 second). No test calls the 
   doesn't call the model then, so the leftover replies were used by the next conversation. I fixed the scripts.
 - I expected Sept 30 as the earliest re-refill after our own Sept 1 lorazepam refill. The code's Sept 29
   is correct (Oct 1 run-out − 48 h). I fixed the test.
+
+## Final suite (2026-11-22, no API key present)
+Result: **289 tests, 289 pass** (`npm test`, about 1 second). None of them call the model API.
+
+| File | Tests | What it covers |
+|---|---|---|
+| `agent/rules.test.ts` | 98 | R1–R4 boundaries, fail-closed data, every seed medication in both datasets |
+| `agent/time.test.ts` | 11 | `/ehr/time` failures throw (the caller fails closed) |
+| `agent/identity.test.ts` | 41 | Date-of-birth, name, phone and ZIP normalization; the check before `:match`; lockout |
+| `agent/medmatch.test.ts` | 12 | Exact or clarified medication matching; look-alikes never match |
+| `agent/safety.test.ts` | 28 | Emergency, asking for a person, lost or stolen, on-behalf triggers (with negatives); refill and pharmacy claim checks |
+| `agent/conversation.test.ts` | 45 | End-to-end flows against the real mock (see the earlier section), plus: pick-from-several pharmacy flow with **PUT → read back → POST** order, read-back mismatch → no submit, on-file pharmacy changed after confirmation → no submit, `get_current_pharmacy`, `end_without_changes`, lost or stolen and on-behalf handoffs |
+| `agent/guards.test.ts` | 21 | **A misbehaving model attacking each guard** (D12): data before a unique match (incl. after ambiguous or failed matches), a smuggled patient id on every tool, submitting without a passing rule decision (record or time changing after confirmation, double confirm), submitting without a confirmed pharmacy; tool schemas are strict |
+| `agent/model.test.ts` | 7 | Request shape (model, auto tool choice, effort, no sampling params); key only from `ANTHROPIC_API_KEY`; a missing key → handoff and the server still serves; no hardcoded keys |
+| `agent/server.test.ts` | 25 | HTTP validation and error handling (see the earlier section) |
+| `agent/e2e.test.ts` | 1 | The **unmodified `conformance/run.ts`** passes against the real HTTP server, engine and mock, with a scripted model |
+
+Manual probe, no key: the agent starts with a warning; `/healthz` is 200; a message returns `escalated` with the
+fixed system-error message; bad JSON returns 400; SIGTERM shuts down cleanly.
+
+**Pending (waiting for the user's go-ahead to use the API key):** live runs with `claude-opus-5-5` of conformance
+and the adversarial scripts (Schedule II, injection, pharmacy change, lost/stolen, caregiver, medical question).
+
+### Mistakes caught while testing (this round)
+- A guard test read the model's last request after a tool had ended the conversation. The engine doesn't
+  call the model then, so I checked the patient-facing reply instead.
+- The first lost/stolen pattern missed "Someone stole my lorazepam" (a drug name isn't a medication word)
+  and falsely matched "I lost my job and need my refill". It's fixed ("stole"/"stolen" always trigger, other
+  verbs need a medication word within three words), and both sentences are now tests.

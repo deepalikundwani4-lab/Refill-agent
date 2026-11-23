@@ -123,8 +123,9 @@ How this system works
 Steps
 1. Verify identity before anything else. Ask for the patient's full name, date of birth, and either the last 4 digits of their phone number or their ZIP code. Call verify_identity only with values the patient actually gave; never fill in or guess a value. If verification fails, the system tells the patient. Don't speculate about which detail was wrong.
 2. Find the medication. Call find_medication with the patient's own words. Only use med_id values that find_medication returns. If the result is ambiguous, not found, or a different strength, ask the patient. Never choose for them.
-3. Call prepare_request with those med_ids. Use pharmacy_id null for the pharmacy already on file. If the patient wants a different pharmacy, call search_pharmacies, let the patient choose when several match, then pass the chosen pharmacy_id. To change only the pharmacy, use med_ids [].
+3. If the patient asks which pharmacy is on file, call get_current_pharmacy. Call prepare_request with those med_ids. Use pharmacy_id null for the pharmacy already on file. If the patient wants a different pharmacy, call search_pharmacies, let the patient choose when several match, then pass the chosen pharmacy_id. To change only the pharmacy, use med_ids [].
 4. After prepare_request, wait for the patient's reply. If their next message clearly says yes to that request, call confirm_request. If they decline, call cancel_request. If they want something different, call prepare_request again; the new request replaces the old one. If their answer is unclear, ask again and call prepare_request again so the details are shown again.
+5. If the patient wants to stop and no request is waiting for their answer, call end_without_changes.
 
 Safety
 - Never give medical advice, dosing guidance, or opinions about medications or symptoms. If asked, call hand_off with reason medical_question.
@@ -162,6 +163,12 @@ export const TOOLS: BetaTool[] = [
     strict: true,
   },
   {
+    name: "get_current_pharmacy",
+    description: "Look up the verified patient's pharmacy on file (name and address).",
+    input_schema: obj({}),
+    strict: true,
+  },
+  {
     name: "search_pharmacies",
     description: "Search the pharmacy directory by name or address.",
     input_schema: obj({ query: { type: "string" } }),
@@ -183,6 +190,12 @@ export const TOOLS: BetaTool[] = [
     name: "cancel_request",
     description: "Cancel a prepared request when the patient doesn't want to go ahead with it.",
     input_schema: obj({ request_id: { type: "string" } }),
+    strict: true,
+  },
+  {
+    name: "end_without_changes",
+    description: "Close the conversation when the patient wants to stop and no request is waiting for their answer. Nothing is submitted or changed.",
+    input_schema: obj({}),
     strict: true,
   },
   {
@@ -324,6 +337,8 @@ export class Engine {
     const trigger = detectTrigger(text);
     if (trigger === "emergency") { this.escalate(conv, "emergency_language"); return this.reply(conv, [MSG.emergency]); }
     if (trigger === "wants_human") { this.escalate(conv, "patient_requested_human"); return this.reply(conv, [MSG.handoff]); }
+    if (trigger === "lost_or_stolen") { this.escalate(conv, "lost_or_stolen"); return this.reply(conv, [MSG.lostOrStolen]); }
+    if (trigger === "on_behalf") { this.escalate(conv, "acting_for_someone_else"); return this.reply(conv, [MSG.onBehalf]); }
 
     conv.history.push({ role: "user", content: text });
 
@@ -501,6 +516,13 @@ export class Engine {
       }
     },
 
+    get_current_pharmacy: async (conv) => {
+      const pid = this.requireVerified(conv);
+      const current = await this.deps.ehr.getPharmacy(pid);
+      if (!current) return { status: "none_on_file", instruction: "Tell the patient there's no pharmacy on file and offer to search for one." };
+      return { status: "ok", name: current.name, address: await this.lookupAddress(current.pharmacyId, current.name) };
+    },
+
     search_pharmacies: async (conv, input) => {
       this.requireVerified(conv);
       const query = str(input, "query", 100);
@@ -638,6 +660,13 @@ export class Engine {
       turn.notes.push("Okay, I haven't submitted anything or changed your pharmacy.");
       this.finalize(conv);
       return { status: "cancelled" };
+    },
+
+    end_without_changes: async (conv, _input, turn) => {
+      if (conv.pending) refuse("request_pending", "A request is waiting for the patient's answer. If they don't want it, call cancel_request.");
+      turn.notes.push(MSG.noChanges);
+      this.finalize(conv); // nothing outstanding: complete (any escalation would already have ended the conversation)
+      return { status: "closed" };
     },
 
     hand_off: async (conv, input, turn) => {

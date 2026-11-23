@@ -238,3 +238,20 @@ The model can only act through the eight tools. Code guards every call:
 | No patientId as a tool input | No schema declares one; code rejects **any** undeclared field before the tool runs (`patient_id_not_accepted`); `conv.patientId` is assigned in exactly one place, from `:match` | A patient id smuggled into every tool; after verifying, smuggled ids can't redirect any read or write; a source check |
 | No submit without a passing rule decision | Only medIds from `find_medication`; R1–R4 re-run with fresh EHR data (time, meds, labs) inside `confirm_request`; one submit per med per conversation | Confirm with no request, ineligible med pushed again, med not found by matching, record changed after confirmation, EHR time moved to the expiry day, double confirm |
 | No submit without a confirmed pharmacy | Pharmacy shown by code, confirmed in the patient's next message, only ids from a search, the patient picks when several match, read back after PUT / re-checked if kept (D11) | Same-turn confirm, id copied from patient text, model picking from several results, confirming a replaced request |
+
+---
+
+## D13 — Finishing the agent: code-level handoffs, two read-only tools, a no-change close
+
+**Decided (2026-11-22).**
+- **Lost or stolen medication, and requests on someone else's behalf, now hand off in code** (before the
+  model), as D5 and D6 require, with specific fixed messages. The word lists are deliberately narrow (for
+  example "lost my job and need my refill" doesn't trigger). Phrasing they miss, such as "I lost my lorazepam",
+  is still covered by the model's `hand_off` instruction (R-09).
+- **`get_current_pharmacy`** (verified only, read-only) lets the patient ask which pharmacy is on file without
+  starting a request (goal 4).
+- **`end_without_changes`** lets a patient who says "never mind" end with `complete` when nothing was written
+  and nothing is waiting for their answer. Code refuses it while a request is pending, so it can't be used to
+  skip a confirmation. This doesn't let the model declare a refill resolved: it is allowed only when there's
+  nothing to resolve.
+- **Graceful shutdown** on SIGTERM/SIGINT, and a `.env.example` listing the env var names.

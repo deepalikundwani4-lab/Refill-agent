@@ -113,9 +113,17 @@ function main(): void {
   if (!process.env.ANTHROPIC_API_KEY) {
     jsonLogger("startup_warning", { message: "ANTHROPIC_API_KEY is not set; every conversation will be handed off with a fixed message until it is" });
   }
-  createAgentServer(engine).listen(cfg.port, () => {
+  const server = createAgentServer(engine).listen(cfg.port, () => {
     jsonLogger("startup", { port: cfg.port, ehr: cfg.ehrBaseUrl, pharmacy: cfg.pharmacyBaseUrl, model: cfg.modelId, effort: cfg.effort });
   });
+  // Graceful shutdown: stop accepting connections, let in-flight turns finish (bounded).
+  const stop = (signal: string) => {
+    jsonLogger("shutdown", { signal });
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  };
+  process.once("SIGTERM", () => stop("SIGTERM"));
+  process.once("SIGINT", () => stop("SIGINT"));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

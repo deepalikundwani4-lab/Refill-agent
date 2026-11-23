@@ -11,7 +11,13 @@ describe("detectTrigger", () => {
   for (const t of ["Can I talk to a real person?", "please connect me with a pharmacist", "I want to speak to someone"]) {
     test(`wants human: ${t}`, () => assert.equal(detectTrigger(t), "wants_human"));
   }
-  for (const t of ["refill my lisinopril", "my pharmacist said it's fine", "Alice Nguyen 1988-03-12", "yes please"]) {
+  for (const t of ["I lost my pills", "my medication was stolen", "someone stole my prescription bottle", "I dropped my meds down the drain", "the bottle got wet"]) {
+    test(`lost or stolen: ${t}`, () => assert.equal(detectTrigger(t), "lost_or_stolen"));
+  }
+  for (const t of ["I need a refill for my mom", "it's my husband's prescription", "I'm her caregiver", "calling on behalf of my father"]) {
+    test(`on behalf: ${t}`, () => assert.equal(detectTrigger(t), "on_behalf"));
+  }
+  for (const t of ["refill my lisinopril", "my pharmacist said it's fine", "Alice Nguyen 1988-03-12", "yes please", "I lost my job and need my refill", "refill for my blood pressure"]) {
     test(`no trigger: ${t}`, () => assert.equal(detectTrigger(t), null));
   }
 });

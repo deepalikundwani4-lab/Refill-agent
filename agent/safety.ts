@@ -14,10 +14,31 @@ const EMERGENCY = new RegExp(
 /** Explicit request for a person: honor it without asking the model. */
 const WANTS_HUMAN = /\b(speak|talk|chat|connect me|transfer me)\b.{0,20}\b(human|person|real person|pharmacist|someone|agent|representative|staff)\b/i;
 
-export type Trigger = "emergency" | "wants_human" | null;
+/** Lost/stolen/destroyed medication: a pharmacist must handle it (D5, controlled-substance risk). */
+const MED_WORDS = String.raw`(pills?|meds?|medications?|medicines?|prescriptions?|bottles?|tablets?|capsules?|supply|refills?)`;
+const LOST_OR_STOLEN = new RegExp(
+  // "stole"/"stolen" anywhere: rarely means anything else in a refill chat, and drug names vary.
+  String.raw`\b(stole|stolen)\b` +
+  // lost/dropped/... followed within three words by a medication word ("lost my pills", not "lost my job and need my refill")
+  String.raw`|\b(lost|misplaced|dropped|spilled|threw away|thrown away|flushed)\s+(?:\w+\s+){0,3}?${MED_WORDS}\b` +
+  String.raw`|\b${MED_WORDS}\s+(?:\w+\s+){0,3}?(lost|missing|got wet|ruined|destroyed)\b`,
+  "i",
+);
+/** Someone asking for another person: only the verified patient may be served here (D3, D6). */
+const RELATION = String.raw`(mom|mother|dad|father|husband|wife|son|daughter|child|kid|parents?|grand(?:ma|mother|pa|father|son|daughter)|partner|spouse|brother|sister|aunt|uncle|friend|neighbou?r|patient|client)`;
+const ON_BEHALF = new RegExp(
+  String.raw`\b(for|on behalf of)\s+my\s+${RELATION}\b` +
+  String.raw`|\bmy\s+${RELATION}'?s\s+(meds?|medications?|medicines?|prescriptions?|refills?|pills?)\b` +
+  String.raw`|\b(i'?m|i am)\s+(her|his|their)\s+(caregiver|carer|nurse|guardian|aide)\b|\bcaregiver\b`,
+  "i",
+);
+
+export type Trigger = "emergency" | "wants_human" | "lost_or_stolen" | "on_behalf" | null;
 export function detectTrigger(text: string): Trigger {
   if (EMERGENCY.test(text)) return "emergency";
   if (WANTS_HUMAN.test(text)) return "wants_human";
+  if (LOST_OR_STOLEN.test(text)) return "lost_or_stolen";
+  if (ON_BEHALF.test(text)) return "on_behalf";
   return null;
 }
 
@@ -43,6 +64,11 @@ export const MSG = {
   correctedClaim: "To be clear: nothing has been submitted or changed on your record yet.",
   pharmacyNotConfirmed:
     "I couldn't confirm that your pharmacy was updated, so I haven't submitted your refill. A member of our pharmacy team will follow up with you.",
+  lostOrStolen:
+    "Because medication was lost, stolen or damaged, a pharmacist needs to handle this refill. I'm handing this conversation to a member of our pharmacy team, who will follow up with you.",
+  onBehalf:
+    "For privacy, I can only help the patient themselves in this chat. I'm handing this to a member of our pharmacy team, who can help with requests made on someone else's behalf.",
+  noChanges: "Okay. Nothing has been submitted or changed. If you need anything else, just start a new conversation.",
   tooManyTurns: "I'm having trouble completing this request here, so I'm handing it to a member of our pharmacy team, who will follow up with you.",
   identityLocked: "I can't verify your identity in this chat right now. I'm handing this to a member of our pharmacy team, who can help you.",
   ended: (state: "complete" | "escalated") =>

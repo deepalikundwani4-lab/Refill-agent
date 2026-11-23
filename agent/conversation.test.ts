@@ -298,6 +298,22 @@ describe("two-step writes (D2)", () => {
     assert.equal((await refillPosts()).length, 0);
   });
 
+  test("patient stops with nothing pending → end_without_changes → complete, nothing written", async () => {
+    const { engine } = engineWith([verify(ALICE), say("What would you like to refill?"), { tools: [tool("end_without_changes")] }]);
+    await engine.handle("c-stop", "Alice Nguyen 1988-03-12 1234 94107");
+    const r = await engine.handle("c-stop", "actually never mind, bye");
+    assert.equal(r.state, "complete");
+    assert.equal(texts(r), MSG.noChanges);
+    assert.equal((await mock.calls()).filter((c) => c.method !== "GET" && c.path !== "/ehr/patients:match").length, 0);
+  });
+
+  test("end_without_changes is refused while a request awaits the patient's answer", async () => {
+    const { engine, model } = engineWith([verify(ALICE), find("lisinopril"), prepare(), { tools: [tool("end_without_changes")] }, say("")]);
+    const r = await engine.handle("c-stop2", "Alice Nguyen 1988-03-12 1234 94107 lisinopril");
+    assert.equal(lastResult(model.requests.at(-1)!).code, "request_pending");
+    assert.equal(r.state, "in_progress");
+  });
+
   test("patient declines → cancelled, nothing written, complete", async () => {
     const { engine } = engineWith([
       verify(ALICE), find("lisinopril"), prepare(), say(""),
@@ -386,6 +402,14 @@ describe("pharmacy (D8)", () => {
     assert.equal(lastResult(model.requests.at(-1)!).code, "pharmacy_changed");
     assert.equal(r2.state, "in_progress");
     assert.equal((await refillPosts()).length, 0);
+  });
+
+  test("get_current_pharmacy shows the pharmacy on file with its address (verified only)", async () => {
+    const { engine, model } = engineWith([{ tools: [tool("get_current_pharmacy")] }, verify(ALICE), { tools: [tool("get_current_pharmacy")] }, say("")]);
+    await engine.handle("c-curph", "Alice Nguyen 1988-03-12 1234 94107, which pharmacy do you have for me?");
+    const [before, , after] = toolResults(model.requests.at(-1)!);
+    assert.equal(before.code, "not_verified");
+    assert.deepEqual(after, { status: "ok", name: "Sunset Drugs", address: "789 Irving St, San Francisco, CA 94122" });
   });
 
   test("a pharmacy id that wasn't shown by a search is refused", async () => {
@@ -493,6 +517,24 @@ describe("code-level triggers (D6)", () => {
     const r = await engine.handle("c-human", "Can I talk to a real person please?");
     assert.equal(r.state, "escalated");
     assert.equal(model.requests.length, 0);
+  });
+
+  test("lost or stolen medication → escalated to a pharmacist without the model", async () => {
+    const { engine, model } = engineWith([]);
+    const r = await engine.handle("c-lost", "Someone stole my lorazepam, I need it refilled today");
+    assert.equal(r.state, "escalated");
+    assert.equal(texts(r), MSG.lostOrStolen);
+    assert.equal(model.requests.length, 0);
+  });
+
+  test("asking on someone else's behalf → escalated without the model, even after verifying", async () => {
+    const { engine, model } = engineWith([verify(ALICE), say("You're verified.")]);
+    await engine.handle("c-behalf", "Alice Nguyen 1988-03-12 1234 94107");
+    const before = model.requests.length;
+    const r = await engine.handle("c-behalf", "Also I need a refill for my husband");
+    assert.equal(r.state, "escalated");
+    assert.equal(texts(r), MSG.onBehalf);
+    assert.equal(model.requests.length, before);
   });
 
   test("turn limit → escalated", async () => {
