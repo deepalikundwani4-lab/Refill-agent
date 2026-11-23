@@ -5,7 +5,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import { request as httpRequest } from "node:http";
-import { createAgentServer, MAX_BODY_BYTES, MAX_TEXT_CHARS, type Handler } from "./server.js";
+import { createAgentServer, MAX_BODY_BYTES, MAX_TEXT_CHARS, type Handler } from "../server.js";
 import { freePort } from "./testkit.js";
 
 const seen: { id: string; text: string }[] = [];

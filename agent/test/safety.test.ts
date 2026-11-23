@@ -2,7 +2,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { claimsPharmacyChange, claimsRefill, detectTrigger, formatDate } from "./safety.js";
+import { claimsPharmacyChange, claimsRefill, detectTrigger, formatDate } from "../safety.js";
 
 describe("detectTrigger", () => {
   for (const t of ["I want to kill myself", "thinking about suicide", "I took too many pills", "I think I overdosed", "having chest pain", "I can't breathe", "my throat is closing"]) {

@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type Anthropic from "@anthropic-ai/sdk";
-import type { CallModel, ModelRequest } from "./model.js";
+import type { CallModel, ModelRequest } from "../model.js";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export interface MockCall { seq: number; method: string; path: string; body?: any }
 export interface Mock {

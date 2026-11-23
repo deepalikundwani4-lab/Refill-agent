@@ -3,7 +3,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { getEhrNow, EhrTimeError } from "./time.js";
+import { getEhrNow, EhrTimeError } from "../time.js";
 
 const json = (body: unknown, status = 200) => async () => new Response(JSON.stringify(body), { status });
 

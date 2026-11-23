@@ -4,7 +4,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   FailureTracker, GENERIC_VERIFY_FAILURE, normalizeDob, normalizeName, normalizePhoneLast4, normalizeZip, prepareFactors,
-} from "./identity.js";
+} from "../identity.js";
 
 const NOW = Date.UTC(2026, 8, 1, 12);
 

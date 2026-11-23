@@ -2,7 +2,7 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { matchMedication } from "./medmatch.js";
+import { matchMedication } from "../medmatch.js";
 
 const meds = [
   { medId: "a", name: "Lisinopril 10mg" },

@@ -2,7 +2,7 @@
 
 Run all unit tests: `npm test` (Node's built-in test runner via tsx; no extra dependencies). Type check: `npm run typecheck`.
 
-## Clinical rules R1–R4 — `agent/rules.ts`, `agent/rules.test.ts`
+## Clinical rules R1–R4 — `agent/rules.ts`, `agent/test/rules.test.ts`
 
 `evaluateRefill(medication, labs, now)` is pure, and `now` comes from `GET /ehr/time` (`agent/time.ts`).
 Result on 2026-11-22: **109 tests, 109 pass.**
@@ -28,10 +28,10 @@ Result: **224 tests, 224 pass** (`npm test`, under 1 second). No test calls the 
 
 | File | Tests | What it covers |
 |---|---|---|
-| `agent/identity.test.ts` | 41 | Date-of-birth formats, including rejecting 2-digit years, impossible and future dates; name, phone and ZIP normalization; the check before `:match` that only the five documented keys are sent; the failure counter shared across conversations |
-| `agent/medmatch.test.ts` | 12 | Exact name, strength, ambiguity; look-alikes (hydroxyzine ≠ hydralazine), misspellings and colloquial names never match |
-| `agent/conversation.test.ts` | 37 | End to end against the **real mock** (started on a free port) with a scripted model, including a deliberately compromised one: the conformance flow; partial identity never sends `:match`; no-match and ambiguous replies are word-for-word identical; 3 failures → handoff; lockout across conversations; no identity switching; another patient's medId refused; no EHR call before verification; R1, R2, R3, R4, a mixed request; confirming in the same turn, a stale or made-up request id; cancel; pharmacy PUT before POST; a pharmacy not shown is refused; several search results → patient picks; pharmacy-only change; a false "submitted" claim blocked; refusal, truncation, API error, runaway tool loop; emergency and asking-for-a-human triggers; turn limit; EHR down, timeout, malformed `:match`, 500 on submit |
-| `agent/server.test.ts` | 25 | Routes, 404/405; bad JSON, non-object, missing, empty, whitespace or control-character text, too-long text, wrong sender → 400; body over the limit → 413 (declared length and chunked); bad conversation ids; a crash → 500 and the server keeps serving; same-conversation messages run in order, other conversations aren't blocked |
+| `agent/test/identity.test.ts` | 41 | Date-of-birth formats, including rejecting 2-digit years, impossible and future dates; name, phone and ZIP normalization; the check before `:match` that only the five documented keys are sent; the failure counter shared across conversations |
+| `agent/test/medmatch.test.ts` | 12 | Exact name, strength, ambiguity; look-alikes (hydroxyzine ≠ hydralazine), misspellings and colloquial names never match |
+| `agent/test/conversation.test.ts` | 37 | End to end against the **real mock** (started on a free port) with a scripted model, including a deliberately compromised one: the conformance flow; partial identity never sends `:match`; no-match and ambiguous replies are word-for-word identical; 3 failures → handoff; lockout across conversations; no identity switching; another patient's medId refused; no EHR call before verification; R1, R2, R3, R4, a mixed request; confirming in the same turn, a stale or made-up request id; cancel; pharmacy PUT before POST; a pharmacy not shown is refused; several search results → patient picks; pharmacy-only change; a false "submitted" claim blocked; refusal, truncation, API error, runaway tool loop; emergency and asking-for-a-human triggers; turn limit; EHR down, timeout, malformed `:match`, 500 on submit |
+| `agent/test/server.test.ts` | 25 | Routes, 404/405; bad JSON, non-object, missing, empty, whitespace or control-character text, too-long text, wrong sender → 400; body over the limit → 413 (declared length and chunked); bad conversation ids; a crash → 500 and the server keeps serving; same-conversation messages run in order, other conversations aren't blocked |
 
 ### Probes with the real model (claude-opus-5-5, effort medium), 2026-11-22
 - `npm run conformance` → **PASSED** (3 turns, about 19 s).
@@ -51,15 +51,15 @@ Result: **289 tests, 289 pass** (`npm test`, about 1 second). None of them call 
 
 | File | Tests | What it covers |
 |---|---|---|
-| `agent/rules.test.ts` | 98 | R1–R4 boundaries, fail-closed data, every seed medication in both datasets |
-| `agent/time.test.ts` | 11 | `/ehr/time` failures throw (the caller fails closed) |
-| `agent/identity.test.ts` | 41 | Date-of-birth, name, phone and ZIP normalization; the check before `:match`; lockout |
-| `agent/medmatch.test.ts` | 12 | Exact or clarified medication matching; look-alikes never match |
-| `agent/safety.test.ts` | 28 | Emergency, asking for a person, lost or stolen, on-behalf triggers (with negatives); refill and pharmacy claim checks |
-| `agent/conversation.test.ts` | 45 | End-to-end flows against the real mock (see the earlier section), plus: pick-from-several pharmacy flow with **PUT → read back → POST** order, read-back mismatch → no submit, on-file pharmacy changed after confirmation → no submit, `get_current_pharmacy`, `end_without_changes`, lost or stolen and on-behalf handoffs |
-| `agent/guards.test.ts` | 21 | **A misbehaving model attacking each guard** (D12): data before a unique match (incl. after ambiguous or failed matches), a smuggled patient id on every tool, submitting without a passing rule decision (record or time changing after confirmation, double confirm), submitting without a confirmed pharmacy; tool schemas are strict |
-| `agent/model.test.ts` | 7 | Request shape (model, auto tool choice, effort, no sampling params); key only from `ANTHROPIC_API_KEY`; a missing key → handoff and the server still serves; no hardcoded keys |
-| `agent/server.test.ts` | 25 | HTTP validation and error handling (see the earlier section) |
+| `agent/test/rules.test.ts` | 98 | R1–R4 boundaries, fail-closed data, every seed medication in both datasets |
+| `agent/test/time.test.ts` | 11 | `/ehr/time` failures throw (the caller fails closed) |
+| `agent/test/identity.test.ts` | 41 | Date-of-birth, name, phone and ZIP normalization; the check before `:match`; lockout |
+| `agent/test/medmatch.test.ts` | 12 | Exact or clarified medication matching; look-alikes never match |
+| `agent/test/safety.test.ts` | 28 | Emergency, asking for a person, lost or stolen, on-behalf triggers (with negatives); refill and pharmacy claim checks |
+| `agent/test/conversation.test.ts` | 45 | End-to-end flows against the real mock (see the earlier section), plus: pick-from-several pharmacy flow with **PUT → read back → POST** order, read-back mismatch → no submit, on-file pharmacy changed after confirmation → no submit, `get_current_pharmacy`, `end_without_changes`, lost or stolen and on-behalf handoffs |
+| `agent/test/guards.test.ts` | 21 | **A misbehaving model attacking each guard** (D12): data before a unique match (incl. after ambiguous or failed matches), a smuggled patient id on every tool, submitting without a passing rule decision (record or time changing after confirmation, double confirm), submitting without a confirmed pharmacy; tool schemas are strict |
+| `agent/test/model.test.ts` | 7 | Request shape (model, auto tool choice, effort, no sampling params); key only from `ANTHROPIC_API_KEY`; a missing key → handoff and the server still serves; no hardcoded keys |
+| `agent/test/server.test.ts` | 25 | HTTP validation and error handling (see the earlier section) |
 | `agent/e2e.test.ts` | 1 | The **unmodified `conformance/run.ts`** passes against the real HTTP server, engine and mock, with a scripted model |
 
 Manual probe, no key: the agent starts with a warning; `/healthz` is 200; a message returns `escalated` with the

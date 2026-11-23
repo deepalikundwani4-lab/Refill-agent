@@ -173,7 +173,7 @@ conversations:
 
 ## D10 — Implementation choices made while building the flow (2026-11-22)
 
-These follow from D1–D9; each one is pinned by a test in `agent/*.test.ts`.
+These follow from D1–D9; each one is pinned by a test in `agent/test/*.test.ts`.
 
 - **Manual tool-use loop, not the SDK tool runner.** Code must check its own preconditions before every
   tool runs, tie each step to the patient's turn number, and let tests swap in a scripted model.
@@ -232,7 +232,7 @@ stop the server: each conversation hands off with the fixed system-error message
 
 The model can only act through the eight tools. Code guards every call:
 
-| Guard | How code enforces it | Misbehaving-model tests (`agent/guards.test.ts`) |
+| Guard | How code enforces it | Misbehaving-model tests (`agent/test/guards.test.ts`) |
 |---|---|---|
 | No patient data before a unique match | Every data tool refuses until `:match` returned `count === 1`; the verified result doesn't even reveal the patient id | All data tools before verifying, after a no-match, after an ambiguous match, after partial identity; no seed data appears in anything sent to the model |
 | No patientId as a tool input | No schema declares one; code rejects **any** undeclared field before the tool runs (`patient_id_not_accepted`); `conv.patientId` is assigned in exactly one place, from `:match` | A patient id smuggled into every tool; after verifying, smuggled ids can't redirect any read or write; a source check |

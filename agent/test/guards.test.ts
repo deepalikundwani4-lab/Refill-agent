@@ -8,10 +8,10 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Engine, TOOLS, type EngineDeps } from "./conversation.js";
-import { createEhr, createPharmacyDirectory } from "./upstream.js";
+import { Engine, TOOLS, type EngineDeps } from "../conversation.js";
+import { createEhr, createPharmacyDirectory } from "../upstream.js";
 import { lastResult, lastWith, scriptedModel, startMock, tool, toolResults, type Mock, type Step } from "./testkit.js";
-import type { ModelRequest } from "./model.js";
+import type { ModelRequest } from "../model.js";
 
 let mock: Mock;
 before(async () => { mock = await startMock(); });
@@ -298,7 +298,7 @@ describe("tool surface", () => {
   });
 
   test("the engine source never sends a model-supplied id to the EHR: the only patientId source is :match", () => {
-    const src = readFileSync(new URL("./conversation.ts", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../conversation.ts", import.meta.url), "utf8");
     assert.equal((src.match(/conv\.patientId = /g) ?? []).length, 1, "patientId is assigned in exactly one place");
     assert.match(src, /conv\.patientId = match\.patientId;/);
   });

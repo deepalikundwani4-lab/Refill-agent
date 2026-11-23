@@ -8,12 +8,12 @@ import { spawn } from "node:child_process";
 import type { Server } from "node:http";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { Engine } from "./conversation.js";
-import { createAgentServer } from "./server.js";
-import { createEhr, createPharmacyDirectory } from "./upstream.js";
+import { Engine } from "../conversation.js";
+import { createAgentServer } from "../server.js";
+import { createEhr, createPharmacyDirectory } from "../upstream.js";
 import { freePort, lastWith, scriptedModel, startMock, tool, toolResults, type Mock } from "./testkit.js";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 let mock: Mock;
 let server: Server;
 let agentBase: string;

@@ -4,10 +4,10 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { buildRequest, createAnthropicModel, ModelConfigError, type MessagesClient } from "./model.js";
-import { loadConfig } from "./config.js";
-import { Engine, SYSTEM_PROMPT, TOOLS } from "./conversation.js";
-import { MSG } from "./safety.js";
+import { buildRequest, createAnthropicModel, ModelConfigError, type MessagesClient } from "../model.js";
+import { loadConfig } from "../config.js";
+import { Engine, SYSTEM_PROMPT, TOOLS } from "../conversation.js";
+import { MSG } from "../safety.js";
 
 const cfg = loadConfig({});
 const req = { system: SYSTEM_PROMPT, tools: TOOLS, messages: [{ role: "user" as const, content: "hi" }] };
@@ -65,7 +65,7 @@ describe("credentials", () => {
   });
 
   test("no API key is hardcoded anywhere in the agent source", () => {
-    const dir = new URL("./", import.meta.url);
+    const dir = new URL("../", import.meta.url); // agent/ source, not the tests
     for (const f of readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))) {
       const src = readFileSync(new URL(f, dir), "utf8");
       assert.doesNotMatch(src, /sk-ant-/, f);

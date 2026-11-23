@@ -6,12 +6,12 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
-import { Engine, type EngineDeps } from "./conversation.js";
-import { FailureTracker, GENERIC_VERIFY_FAILURE } from "./identity.js";
-import { MSG } from "./safety.js";
-import { createEhr, createPharmacyDirectory } from "./upstream.js";
+import { Engine, type EngineDeps } from "../conversation.js";
+import { FailureTracker, GENERIC_VERIFY_FAILURE } from "../identity.js";
+import { MSG } from "../safety.js";
+import { createEhr, createPharmacyDirectory } from "../upstream.js";
 import { freePort, lastResult, lastWith, scriptedModel, startMock, tool, toolResults, type Mock, type Step } from "./testkit.js";
-import type { ModelRequest } from "./model.js";
+import type { ModelRequest } from "../model.js";
 
 let mock: Mock;
 before(async () => { mock = await startMock(); });

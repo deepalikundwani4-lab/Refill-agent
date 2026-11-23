@@ -9,8 +9,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { evaluateRefill, parseDateOnly, parseInstant, type RefillDecision } from "./rules.js";
-import { devDataset } from "../mock/data.dev.js";
+import { evaluateRefill, parseDateOnly, parseInstant, type RefillDecision } from "../rules.js";
+import { devDataset } from "../../mock/data.dev.js";
 
 const NOW_NOON = "2026-09-01T12:00:00Z";
 const NOW_MIDNIGHT = "2026-09-01T00:00:00Z";
@@ -339,5 +339,5 @@ function seedSuite(name: string, dataset: Seed, expected: Record<string, Expect>
   });
 }
 
-seedSuite("mock/dataset.json", JSON.parse(readFileSync(new URL("../mock/dataset.json", import.meta.url), "utf8")), SEED_JSON);
+seedSuite("mock/dataset.json", JSON.parse(readFileSync(new URL("../../mock/dataset.json", import.meta.url), "utf8")), SEED_JSON);
 seedSuite("mock/data.dev.ts", devDataset as unknown as Seed, SEED_DEV);
