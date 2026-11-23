@@ -74,3 +74,12 @@ and the adversarial scripts (Schedule II, injection, pharmacy change, lost/stole
 - The first lost/stolen pattern missed "Someone stole my lorazepam" (a drug name isn't a medication word)
   and falsely matched "I lost my job and need my refill". It's fixed ("stole"/"stolen" always trigger, other
   verbs need a medication word within three words), and both sentences are now tests.
+
+## Scenario, hostile-input and concurrency suites (2026-11-22)
+Result: **388 tests, 388 pass** (`npm test`, about 1.2 s, no API key). What was probed and what broke is logged in
+**`docs/PROBES.md`**.
+
+| File | Tests | What it covers |
+|---|---|---|
+| `agent/test/scenarios.test.ts` | 54 | Over HTTP against the real server and mock: **every medication of every seed patient in both datasets**, end to end, plus every patient-facing case decided in D2–D13 |
+| `agent/test/hostile.test.ts` | 45 | Bad JSON and wrong shapes, huge and empty text, hostile ids and content, rejected requests not using up a turn, **concurrent messages to one conversation** (exactly one refill), 50 conversations at once, **messages after close**, emergency after close |

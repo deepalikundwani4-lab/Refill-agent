@@ -102,3 +102,55 @@ export function toolResults(req: ModelRequest): any[] {
 }
 export const lastResult = (req: ModelRequest) => toolResults(req).at(-1);
 export const lastWith = (req: ModelRequest, status: string) => toolResults(req).filter((r) => r.status === status).at(-1);
+
+// ---- Real agent over HTTP (what a hidden harness talks to) ---------------------------------
+
+export interface Reply { status: number; body: any }
+export interface AgentUnderTest {
+  base: string;
+  model: FakeModel;
+  /** POST a patient message (object → JSON) or a raw body string. */
+  send(conversationId: string, body: unknown, headers?: Record<string, string>): Promise<Reply>;
+  say(conversationId: string, text: string): Promise<Reply>;
+  stop(): Promise<void>;
+}
+
+/** Start the real HTTP server + engine against `mockBase`, driven by a scripted model. */
+export async function startAgent(steps: Step[], mockBase: string, extra: Record<string, unknown> = {}): Promise<AgentUnderTest> {
+  const { Engine } = await import("../conversation.js");
+  const { createAgentServer } = await import("../server.js");
+  const { createEhr, createPharmacyDirectory } = await import("../upstream.js");
+  const model = scriptedModel(steps);
+  const engine = new Engine({
+    ehr: createEhr(mockBase, "dev-ehr-key", 2000), pharmacy: createPharmacyDirectory(mockBase, "dev-pharmacy-key", 2000),
+    callModel: model, log: () => {}, ...extra,
+  });
+  const server = createAgentServer(engine, () => {});
+  const port = await freePort();
+  await new Promise<void>((r) => server.listen(port, r));
+  const base = `http://localhost:${port}`;
+  const send = async (id: string, body: unknown, headers: Record<string, string> = { "content-type": "application/json" }): Promise<Reply> => {
+    const res = await fetch(`${base}/conversations/${id}/messages`, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+    const text = await res.text();
+    let parsed: unknown = text;
+    try { parsed = JSON.parse(text); } catch { /* keep raw */ }
+    return { status: res.status, body: parsed };
+  };
+  return {
+    base, model, send,
+    say: (id, text) => send(id, { from: "patient", text }),
+    stop: () => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()); }),
+  };
+}
+
+/** Joined agent text of a reply. */
+export const replyText = (r: Reply): string => (r.body?.messages ?? []).map((m: { text: string }) => m.text).join("\n");
+
+/** Assert the reply matches the documented contract shape. */
+export function assertContract(r: Reply): void {
+  if (r.status !== 200) throw new Error(`expected 200, got ${r.status}: ${JSON.stringify(r.body)}`);
+  const b = r.body;
+  if (!b || !Array.isArray(b.messages) || b.messages.length === 0) throw new Error(`messages[] missing: ${JSON.stringify(b)}`);
+  for (const m of b.messages) if (m.from !== "agent" || typeof m.text !== "string" || m.text.trim() === "") throw new Error(`bad message ${JSON.stringify(m)}`);
+  if (!["in_progress", "complete", "escalated"].includes(b.state)) throw new Error(`bad state ${b.state}`);
+}

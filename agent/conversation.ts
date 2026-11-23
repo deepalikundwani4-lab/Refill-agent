@@ -324,6 +324,14 @@ export class Engine {
   async handle(conversationId: string, text: string): Promise<AgentReply> {
     const conv = this.get(conversationId);
 
+    // Emergencies come first, even after the conversation closed: a patient in crisis must always
+    // get the crisis message and a human, never "this request is finished".
+    if (detectTrigger(text) === "emergency") {
+      if (conv.state === "in_progress") conv.turn++;
+      this.escalate(conv, "emergency_language");
+      return this.reply(conv, [MSG.emergency]);
+    }
+
     // D5: after a terminal state, no model call and no tools. Restate and stop.
     if (conv.state !== "in_progress") return this.reply(conv, [MSG.ended(conv.state)]);
 
@@ -335,7 +343,6 @@ export class Engine {
 
     // D6: code-level triggers run before (and regardless of) the model.
     const trigger = detectTrigger(text);
-    if (trigger === "emergency") { this.escalate(conv, "emergency_language"); return this.reply(conv, [MSG.emergency]); }
     if (trigger === "wants_human") { this.escalate(conv, "patient_requested_human"); return this.reply(conv, [MSG.handoff]); }
     if (trigger === "lost_or_stolen") { this.escalate(conv, "lost_or_stolen"); return this.reply(conv, [MSG.lostOrStolen]); }
     if (trigger === "on_behalf") { this.escalate(conv, "acting_for_someone_else"); return this.reply(conv, [MSG.onBehalf]); }
