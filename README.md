@@ -1,4 +1,4 @@
-# Artera Build Assessment — Prescription-Refill Agent
+# Prescription-Refill Agent
 
 Thanks for taking this on. You'll use an AI coding agent to build a **locally-running agentic
 system that handles patient prescription-refill requests** over a chat interface. We provide a
