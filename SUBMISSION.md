@@ -24,6 +24,7 @@ npm run typecheck     # tsc --noEmit
 npm run chat          # interactive manual testing against the running agent (/new /empty /raw /long /quit)
 npm run scenarios     # 19 live natural-language conversations against the running agent + mock,
                       # each checked against the mock's call log (about $0.40 for all 19)
+REDACT_NAMES="…" npm run ai-log   # copy + redact the session transcripts into docs/ai-log/
 ```
 - **Configuration:** the agent reads `.env` if it exists (git-ignored); real environment variables take
   precedence. `.env.example` lists every variable name.
@@ -69,8 +70,10 @@ npm run scenarios     # 19 live natural-language conversations against the runni
   - **Refusal fallback:** if a safety classifier declines, the API may re-run that request on a fallback model of
     its choosing. A refusal that survives the fallback still ends in a handoff.
   - **Measured cost:** conformance about $0.03; a typical refill conversation $0.02–0.06.
-- **Transcripts:** the full Claude Code session transcripts are **still to be copied** into `docs/ai-log/`, with
-  secrets and personal details redacted (to be noted there).
+- **Transcripts:** the complete Claude Code session transcripts are in `docs/ai-log/*.jsonl`.
+  **Redacted:** the author's email, macOS username, name and Claude account/organization ids (no secrets
+  were present). See `docs/ai-log/REDACTIONS.md`. Made with `npm run ai-log`, which re-scans the copies and
+  fails if anything is left.
 
 ---
 

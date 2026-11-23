@@ -11,7 +11,8 @@
     "test": "tsx --test 'agent/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "chat": "tsx tools/chat.ts",
-    "scenarios": "tsx tools/scenarios.ts"
+    "scenarios": "tsx tools/scenarios.ts",
+    "ai-log": "tsx tools/redact-logs.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
