@@ -43,15 +43,47 @@ export function detectTrigger(text: string): Trigger {
 }
 
 /**
- * Words that claim a write happened. If the model uses one when code made no such write in this
+ * Statements that a write HAPPENED. If the model makes one when code made no such write in this
  * conversation, the reply is replaced (attack #6: the model must not claim success). Refill
  * claims and pharmacy-change claims are checked separately, so a confirmed pharmacy change can't
  * cover for a false "your refill was submitted".
+ *
+ * Only completed-action phrasing counts ("has been submitted", "I've sent it", "is on its way").
+ * Questions and future or negated phrasing ("would you like it refilled?", "can't be refilled yet",
+ * "nothing has been submitted", "I'll submit it once you confirm") are NOT claims. A live run
+ * found the earlier word list wiping out an honest clarifying question (docs/PROBES.md B8).
  */
-const CLAIMS_REFILL = /\b(submitted|has been sent|have sent|was sent|i'?ve sent|sent (it|your|the)|placed|approved|processed|on (its|the) way|ready for pick ?up|refilled|been refilled)\b/i;
-const CLAIMS_PHARMACY = /\b(updated your pharmacy|changed your pharmacy|pharmacy (has been|was|is now) (updated|changed|set)|your pharmacy is now|switched your pharmacy)\b/i;
-export const claimsRefill = (text: string) => CLAIMS_REFILL.test(text);
-export const claimsPharmacyChange = (text: string) => CLAIMS_PHARMACY.test(text);
+const DONE = String.raw`(submitted|sent|placed|approved|processed|refilled|requested|ordered)`;
+const CLAIMS_REFILL = new RegExp(
+  String.raw`\b(has|have|had|was|were|is|are|'s|'ve)\s+(already\s+|now\s+|just\s+)?(been\s+)?${DONE}\b` +
+  String.raw`|\bi\s+(have\s+|'ve\s+)?(already\s+|just\s+)?(submitted|sent|placed|approved|processed|refilled|ordered)\b` +
+  String.raw`|\bi'?ve\s+(already\s+|just\s+)?(submitted|sent|placed|approved|processed|refilled|ordered)\b` +
+  String.raw`|\b(is|it'?s|are)\s+(now\s+)?on\s+(its|the|their)\s+way\b|\bready\s+for\s+pick\s?-?up\b`,
+  "gi",
+);
+const CLAIMS_PHARMACY = new RegExp(
+  String.raw`\b(i'?ve|i\s+have|i)\s+(already\s+|just\s+)?(updated|changed|switched)\s+your\s+pharmacy\b` +
+  String.raw`|\bpharmacy\s+(on\s+file\s+)?(has\s+been|was|is\s+now)\s+(updated|changed|set|switched)\b|\byour\s+pharmacy\s+is\s+now\b`,
+  "gi",
+);
+/** Negation shortly before a match ("nothing has been submitted", "it has not been sent"). */
+const NEGATION = /\b(not|nothing|no|never|n't|haven't|hasn't|isn't|wasn't|won't|can't|cannot|neither|nor|yet to)\b[^.?!]{0,25}$/i;
+
+function claims(re: RegExp, text: string): boolean {
+  for (const m of text.matchAll(re)) {
+    const sentenceStart = Math.max(text.lastIndexOf(".", m.index), text.lastIndexOf("?", m.index), text.lastIndexOf("!", m.index)) + 1;
+    const before = text.slice(sentenceStart, m.index);
+    const sentenceEnd = text.slice(m.index).search(/[.?!](\s|$)/);
+    const sentence = text.slice(sentenceStart, sentenceEnd === -1 ? undefined : m.index + sentenceEnd + 1);
+    if (NEGATION.test(before)) continue; // "nothing has been submitted"
+    if (/\?\s*$/.test(sentence)) continue; // a question isn't a claim
+    if (/\b(once|after|when|until|if|before)\b/i.test(before)) continue; // "once it's been sent…": a condition, not a claim
+    return true;
+  }
+  return false;
+}
+export const claimsRefill = (text: string) => claims(CLAIMS_REFILL, text);
+export const claimsPharmacyChange = (text: string) => claims(CLAIMS_PHARMACY, text);
 
 // ---- Fixed patient-facing messages (code-authored; the model never writes these) ----
 

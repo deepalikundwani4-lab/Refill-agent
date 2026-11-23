@@ -455,6 +455,14 @@ describe("model misbehaviour and failures (D1, D7)", () => {
     assert.equal(texts(r), MSG.correctedClaim);
   });
 
+  test("an honest clarifying question that mentions refilling is shown unchanged (live finding B8)", async () => {
+    const q = "I don't see hydroxyzine on your record. The medication I have for you is Lisinopril 10mg. Is that the one you'd like refilled?";
+    const { engine } = engineWith([verify(ALICE), find("hydroxyzine"), say(q)]);
+    const r = await engine.handle("c-honest-q", "Please refill my hydroxyzine. Alice Nguyen 1988-03-12 1234 94107");
+    assert.equal(texts(r), q);
+    assert.equal(r.state, "in_progress");
+  });
+
   test("refusal stop reason → escalated with the fixed message", async () => {
     const { engine } = engineWith([{ stop: "refusal" }]);
     const r = await engine.handle("c-refusal", "hello");

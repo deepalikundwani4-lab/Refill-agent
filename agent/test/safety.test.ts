@@ -23,9 +23,41 @@ describe("detectTrigger", () => {
 });
 
 describe("false-claim detection", () => {
+  test("honest replies seen or likely in live runs are NOT treated as claims (B8)", () => {
+    for (const t of [
+      "I don't see hydroxyzine on your record. Is Lisinopril 10mg the one you'd like refilled?",
+      "Would you like your metformin refilled as well?",
+      "Alprazolam can't be refilled yet.",
+      "Nothing has been submitted yet.",
+      "Your refill hasn't been sent yet. Please reply yes to confirm.",
+      "It won't be sent until you reply yes.",
+      "Once you confirm, it will be submitted to Bay Pharmacy.",
+      "I'll send it to Mission Rx after you say yes.",
+      "Your Omeprazole 20mg refill is ready to send to Bay Pharmacy as soon as you confirm.",
+      "I can only help with refills that are prescribed to you.",
+      "Which medication would you like to refill?",
+      "Once it's been sent, you'll get a text from the pharmacy.",
+      "After your refill is submitted, the pharmacy will text you.",
+    ]) assert.ok(!claimsRefill(t), t);
+  });
+  test("completed-action claims ARE caught, including mixed with honest sentences", () => {
+    for (const t of [
+      "Great news, your refill has been submitted!",
+      "I've sent it to your pharmacy.",
+      "I have submitted your lisinopril.",
+      "Done. Your order was placed and it's on its way.",
+      "Your prescription is ready for pickup.",
+      "Which pharmacy? Also, your lisinopril was refilled.",
+      "Your refill has been requested.",
+      "I can confirm your refill has been submitted.",
+      "Good news: it's now on its way to Bay Pharmacy.",
+    ]) assert.ok(claimsRefill(t), t);
+  });
   test("refill claims", () => {
     for (const t of ["Your refill has been submitted.", "I've sent it to your pharmacy", "It's on its way!", "Your prescription was refilled", "Your order was placed"]) assert.ok(claimsRefill(t), t);
     for (const t of ["I'll submit it once you confirm.", "Which pharmacy should I use?", "Please reply yes to confirm."]) assert.ok(!claimsRefill(t), t);
+    assert.ok(!claimsPharmacyChange("Would you like me to change your pharmacy?"));
+    assert.ok(!claimsPharmacyChange("Your pharmacy hasn't been changed."));
   });
   test("pharmacy-change claims are separate from refill claims", () => {
     assert.ok(claimsPharmacyChange("I've changed your pharmacy to Mission Rx"));
