@@ -168,3 +168,37 @@ conversations:
    because the mock's `POST /refills` doesn't update the record (attack #10).
 
 **Accepted risk:** a restart clears both records. See `docs/RISKS.md` R-02.
+
+---
+
+## D10 — Implementation choices made while building the flow (2026-11-22)
+
+These follow from D1–D9; each one is pinned by a test in `agent/*.test.ts`.
+
+- **Manual tool-use loop, not the SDK tool runner.** Code must check its own preconditions before every
+  tool runs, tie each step to the patient's turn number, and let tests swap in a scripted model.
+  The model is behind a one-function interface (`agent/model.ts`).
+- **Confirmation must come in the patient's very next message** (the strict reading of the D2 addendum). A
+  request prepared in turn N can only be confirmed in turn N+1. Later than that, it expires and must be shown
+  again. The confirmation text with medication name, strength, pharmacy name and address is written by code,
+  so the patient always sees exactly what will be submitted.
+- **Only ids that code handed out are accepted.** `prepare_request` takes only medIds returned by
+  `find_medication` and pharmacyIds returned by `search_pharmacies` in this conversation. A model that
+  invents or copies an id from the patient's text is refused.
+- **Code-level triggers run before the model:** emergency or self-harm language, which gets a crisis
+  message (911/988) and a handoff, and an explicit request for a person. The model can also hand off for subtler
+  cases (D6).
+- **When a tool ends the conversation, the model is not called again.** The code-written status lines say
+  what happened, so the model gets no chance to word the outcome wrongly.
+- **Dates of birth:** ISO, US month-first (`03/12/1988`), day-first only when the first number can't be a
+  month, and written-out months. Two-digit years are rejected (the century would be a guess).
+- **HTTP validation:** bad JSON, a non-object body, missing, empty or whitespace-only text, text over 2,000
+  characters, or `from` other than `"patient"` → 400; a body over 16 KB → 413; a malformed conversation id → 400.
+  A rejected request never touches conversation state. Messages for one conversation are processed one
+  at a time.
+- **Upstream failures** (network, timeout after 8 s, non-2xx, malformed body) → `escalated` with a fixed
+  message. Responses are validated, so `:match` returning `count: 1` with no `patientId` binds nobody.
+- **Refusal fallback on:** model calls use the API's server-side fallback (`fallbacks: "default"`). A refusal
+  that survives the fallback still leads to a handoff.
+- **Config from env only**, with documented defaults. A blank `.env` entry counts as unset, and real
+  environment variables override `.env`.

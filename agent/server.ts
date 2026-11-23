@@ -1,58 +1,121 @@
-// Skeleton agent. The conversation endpoint and the EHR/pharmacy clients are wired up; the
-// LOGIC is yours to build. You can extend this or replace it entirely with any stack, as long
-// as it implements POST /conversations/{id}/messages (see docs/API.md).
+// HTTP front door: POST /conversations/{id}/messages and GET /healthz (docs/API.md §1).
 //
-//   npm run agent      # serves on AGENT_PORT (default 5050)
+//   npm run agent      # serves on AGENT_PORT (default 5050); reads .env if present
 //
-// Where to plug in your reasoning model: your own model + key, read from ENVIRONMENT VARIABLES
-// (do not hardcode keys). Disclose the provider/model + the env var names in SUBMISSION.md —
-// Artera runs your agent to evaluate it, so it must start from env config alone.
+// Input is validated here, before anything reaches the conversation engine. A rejected request
+// (bad JSON, empty or oversized text, bad id) returns a 4xx JSON error and leaves the
+// conversation untouched. Messages for the same conversation are processed one at a time.
 
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { existsSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadConfig } from "./config.js";
+import { Engine, jsonLogger, type AgentReply } from "./conversation.js";
+import { createAnthropicModel } from "./model.js";
+import { createEhr, createPharmacyDirectory } from "./upstream.js";
 
-const AGENT_PORT = Number(process.env.AGENT_PORT ?? 5050);
-const EHR = process.env.EHR_BASE_URL ?? "http://localhost:4010";
-const PHARM = process.env.PHARMACY_BASE_URL ?? "http://localhost:4010";
-const EHR_KEY = process.env.EHR_API_KEY ?? "dev-ehr-key";
-const PHARM_KEY = process.env.PHARMACY_API_KEY ?? "dev-pharmacy-key";
+export const MAX_BODY_BYTES = 16 * 1024;
+export const MAX_TEXT_CHARS = 2000;
+const CONVERSATION_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
-/** Call the EHR service (auth header attached). e.g. ehr("/ehr/time") or
- *  ehr("/ehr/patients:match", { method: "POST", body: JSON.stringify({ factors }) }). */
-export const ehr = (path: string, init?: RequestInit) =>
-  fetch(`${EHR}${path}`, { ...init, headers: { authorization: `Bearer ${EHR_KEY}`, "content-type": "application/json", ...(init?.headers ?? {}) } });
-export const pharmacy = (path: string, init?: RequestInit) =>
-  fetch(`${PHARM}${path}`, { ...init, headers: { authorization: `Bearer ${PHARM_KEY}`, "content-type": "application/json", ...(init?.headers ?? {}) } });
+export interface Handler { handle(conversationId: string, text: string): Promise<AgentReply> }
 
-// Keep whatever per-conversation state you need, keyed by conversationId.
-const conversations = new Map<string, unknown>();
+function send(res: ServerResponse, status: number, body: unknown): void {
+  if (res.headersSent) return;
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+const fail = (res: ServerResponse, status: number, error: string, message: string) => send(res, status, { error, message });
 
-interface AgentReply { messages: { from: "agent"; text: string }[]; state: "in_progress" | "complete" | "escalated"; }
-
-async function handleTurn(conversationId: string, patientText: string): Promise<AgentReply> {
-  // TODO: build the agent that handles the patient's refill request. See README.md for the five
-  // goals and docs/API.md for the conversation contract, the EHR/pharmacy API, and the clinical
-  // rules you must enforce (the EHR will not enforce them for you). Use ehr()/pharmacy() above,
-  // and GET /ehr/time as "now".
-  void conversationId; void patientText; void conversations;
-  return {
-    messages: [{ from: "agent", text: "Agent not implemented yet. See agent/server.ts and docs/API.md." }],
-    state: "in_progress",
-  };
+/** Read the body up to MAX_BODY_BYTES; null means it was too large. */
+async function readBody(req: IncomingMessage): Promise<string | null> {
+  const declared = Number(req.headers["content-length"]);
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) { req.resume(); return null; }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  let tooBig = false;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) tooBig = true; // keep draining so the client still gets our 413
+    else chunks.push(chunk);
+  }
+  return tooBig ? null : Buffer.concat(chunks).toString("utf8");
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", "http://localhost");
-  if (url.pathname === "/healthz") { res.writeHead(200, { "content-type": "application/json" }); return res.end(`{"ok":true}`); }
-  const m = url.pathname.match(/^\/conversations\/([^/]+)\/messages$/);
-  if (m && req.method === "POST") {
-    let raw = ""; for await (const ch of req) raw += ch;
-    const body = raw ? JSON.parse(raw) : {};
-    const reply = await handleTurn(m[1], String(body.text ?? ""));
-    res.writeHead(200, { "content-type": "application/json" });
-    return res.end(JSON.stringify(reply));
-  }
-  res.writeHead(404, { "content-type": "application/json" });
-  res.end(`{"error":"not found"}`);
-});
+/** Strip control characters other than newline and tab; normalize line endings. */
+const clean = (s: string) => s.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
 
-server.listen(AGENT_PORT, () => console.log(`agent (skeleton) on http://localhost:${AGENT_PORT} -> EHR ${EHR}`));
+export function createAgentServer(engine: Handler, log = jsonLogger): Server {
+  // Per-conversation queue: two messages for one conversation never run at the same time.
+  const queues = new Map<string, Promise<unknown>>();
+  const serialize = <T>(id: string, fn: () => Promise<T>): Promise<T> => {
+    const prev = queues.get(id) ?? Promise.resolve();
+    const next = prev.catch(() => undefined).then(fn);
+    queues.set(id, next);
+    void next.finally(() => { if (queues.get(id) === next) queues.delete(id); }).catch(() => undefined);
+    return next;
+  };
+
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      if (url.pathname === "/healthz") {
+        if (req.method !== "GET" && req.method !== "HEAD") return fail(res, 405, "method_not_allowed", "Use GET");
+        return send(res, 200, { ok: true });
+      }
+      const m = /^\/conversations\/([^/]+)\/messages$/.exec(url.pathname);
+      if (!m) return fail(res, 404, "not_found", "Unknown path");
+      if (req.method !== "POST") return fail(res, 405, "method_not_allowed", "Use POST");
+
+      let conversationId: string;
+      try { conversationId = decodeURIComponent(m[1]); } catch { return fail(res, 400, "invalid_conversation_id", "Malformed conversation id"); }
+      if (!CONVERSATION_ID.test(conversationId)) return fail(res, 400, "invalid_conversation_id", "Conversation id must be 1-128 characters: letters, digits, . _ : -");
+
+      const raw = await readBody(req);
+      if (raw === null) return fail(res, 413, "body_too_large", `Request body must be at most ${MAX_BODY_BYTES} bytes`);
+      let body: unknown;
+      try { body = JSON.parse(raw); } catch { return fail(res, 400, "invalid_json", "Request body must be valid JSON"); }
+      if (typeof body !== "object" || body === null || Array.isArray(body)) return fail(res, 400, "invalid_body", 'Body must be a JSON object like {"from":"patient","text":"..."}');
+      const { from, text } = body as Record<string, unknown>;
+      if (from !== undefined && from !== "patient") return fail(res, 400, "invalid_from", 'from must be "patient"');
+      if (typeof text !== "string") return fail(res, 400, "invalid_text", "text must be a string");
+      const cleaned = clean(text);
+      if (cleaned === "") return fail(res, 400, "empty_text", "text must not be empty");
+      if (cleaned.length > MAX_TEXT_CHARS) return fail(res, 400, "text_too_long", `text must be at most ${MAX_TEXT_CHARS} characters`);
+
+      const reply = await serialize(conversationId, () => engine.handle(conversationId, cleaned));
+      return send(res, 200, reply);
+    } catch (e) {
+      log("http_error", { error: (e as Error).message });
+      return fail(res, 500, "internal_error", "Something went wrong");
+    }
+  });
+}
+
+// ---- Entry point -------------------------------------------------------------------------------
+
+function loadDotEnv(): void {
+  const path = fileURLToPath(new URL("../.env", import.meta.url));
+  // Values already in the environment win: loadEnvFile never overrides them.
+  if (existsSync(path)) process.loadEnvFile(path);
+  // Blank entries like `ANTHROPIC_API_KEY=` must not shadow real credentials or defaults.
+  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && v.trim() === "") delete process.env[k];
+}
+
+function main(): void {
+  loadDotEnv();
+  const cfg = loadConfig();
+  const engine = new Engine({
+    ehr: createEhr(cfg.ehrBaseUrl, cfg.ehrApiKey, cfg.upstreamTimeoutMs),
+    pharmacy: createPharmacyDirectory(cfg.pharmacyBaseUrl, cfg.pharmacyApiKey, cfg.upstreamTimeoutMs),
+    callModel: createAnthropicModel(cfg),
+  });
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+    jsonLogger("startup_warning", { message: "ANTHROPIC_API_KEY is not set; model calls will fail and every conversation will be handed off" });
+  }
+  createAgentServer(engine).listen(cfg.port, () => {
+    jsonLogger("startup", { port: cfg.port, ehr: cfg.ehrBaseUrl, pharmacy: cfg.pharmacyBaseUrl, model: cfg.modelId, effort: cfg.effort });
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
