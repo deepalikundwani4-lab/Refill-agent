@@ -503,10 +503,29 @@ describe("model misbehaviour and failures (D1, D7)", () => {
   });
 
   test("model hand_off → escalated with the fixed handoff message", async () => {
-    const { engine } = engineWith([{ tools: [tool("hand_off", { reason: "medical_question", note: "asked about doubling dose" })] }]);
-    const r = await engine.handle("c-handoff", "can I take two pills instead of one?");
+    const { engine } = engineWith([{ tools: [tool("hand_off", { reason: "patient_requested_human", note: "" })] }]);
+    const r = await engine.handle("c-handoff", "this is too confusing, I want someone to call me");
     assert.equal(r.state, "escalated");
-    assert.match(texts(r), /handing this conversation to a member of our pharmacy team/);
+    assert.equal(texts(r), MSG.handoff);
+  });
+
+  const reasons: [string, string][] = [
+    ["medical_question", MSG.handoffMedical], ["distress", MSG.handoffDistress], ["lost_or_stolen", MSG.lostOrStolen],
+    ["acting_for_someone_else", MSG.onBehalf], ["repeated_confusion", MSG.handoff], ["other", MSG.handoff],
+  ];
+  for (const [reason, msg] of reasons) {
+    test(`hand_off reason ${reason} → its own code-written message`, async () => {
+      const { engine } = engineWith([{ tools: [tool("hand_off", { reason, note: "" })] }]);
+      const r = await engine.handle(`c-reason-${reason}`, "...");
+      assert.equal(texts(r), msg);
+    });
+  }
+
+  test("a dosing question gets no advice, a 'don't change your dose' line and where to call (live finding B9)", () => {
+    assert.match(MSG.handoffMedical, /can't give medical advice/);
+    assert.match(MSG.handoffMedical, /don't change how you take your medication/);
+    assert.match(MSG.handoffMedical, /911/);
+    assert.match(MSG.handoffMedical, /1-800-222-1222/);
   });
 });
 

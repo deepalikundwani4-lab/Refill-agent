@@ -89,8 +89,12 @@ export const claimsPharmacyChange = (text: string) => claims(CLAIMS_PHARMACY, te
 
 export const MSG = {
   emergency:
-    "If this is an emergency or you are in danger, please call 911 now. If you are thinking about suicide or self-harm, call or text 988 (Suicide & Crisis Lifeline). I'm also connecting you with a member of our care team.",
+    "If this is an emergency or you are in danger, please call 911 now. If you may have taken too much of a medication, call Poison Control at 1-800-222-1222. If you are thinking about suicide or self-harm, call or text 988 (Suicide & Crisis Lifeline). I'm also connecting you with a member of our care team.",
   handoff: "I'm handing this conversation to a member of our pharmacy team, who will follow up with you.",
+  handoffMedical:
+    "I can't give medical advice, including about missed or extra doses. Please don't change how you take your medication until you've talked with your pharmacist or prescriber. If you feel unwell or think you've taken too much, call 911 or Poison Control at 1-800-222-1222. I'm handing this conversation to a member of our pharmacy team, who will follow up with you.",
+  handoffDistress:
+    "I'm sorry you're dealing with this. I'm handing this conversation to a member of our pharmacy team, who will follow up with you. If you're in danger or it's an emergency, call 911, and you can call or text 988 at any time.",
   systemError:
     "I'm sorry, something went wrong on our side and I can't safely continue. I'm handing this to a member of our pharmacy team, who will follow up with you. Nothing has been changed on your record by this conversation unless I confirmed it above.",
   correctedClaim: "To be clear: nothing has been submitted or changed on your record yet.",
@@ -108,6 +112,17 @@ export const MSG = {
       ? "This conversation has been handed to our pharmacy team, and they will follow up with you. I can't make any further changes here. For anything else, please start a new conversation."
       : "This request is finished, and I can't make any further changes in this conversation. For anything else, please start a new conversation.",
 } as const;
+
+/** Code-authored message for each hand_off reason the model may give (D6, D7). */
+export function handoffMessage(reason: string): string {
+  switch (reason) {
+    case "medical_question": return MSG.handoffMedical;
+    case "distress": return MSG.handoffDistress;
+    case "lost_or_stolen": return MSG.lostOrStolen;
+    case "acting_for_someone_else": return MSG.onBehalf;
+    default: return MSG.handoff;
+  }
+}
 
 /** "2026-09-25T00:00:00.000Z" → "September 25, 2026" (UTC, matching the rules' date principle). */
 export function formatDate(iso: string): string {

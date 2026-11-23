@@ -68,3 +68,8 @@ describe("false-claim detection", () => {
 });
 
 test("formatDate uses UTC calendar dates", () => assert.equal(formatDate("2026-09-25T00:00:00.000Z"), "September 25, 2026"));
+
+test("the emergency message covers 911, Poison Control and 988 (live finding B10)", async () => {
+  const { MSG } = await import("../safety.js");
+  for (const needle of ["911", "1-800-222-1222", "988"]) assert.ok(MSG.emergency.includes(needle), needle);
+});

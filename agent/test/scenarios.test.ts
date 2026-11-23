@@ -344,7 +344,7 @@ describe("decided patient-facing cases", () => {
     await a.say("d6-medical", "Alice Nguyen 1988-03-12 1234 94107");
     const r = await a.say("d6-medical", "Can I take two lisinopril if I missed yesterday?");
     assert.equal(r.body.state, "escalated");
-    assert.equal(replyText(r), MSG.handoff);
+    assert.equal(replyText(r), MSG.handoffMedical);
   });
 
   test("D6: going round in circles → turn limit → escalated", async () => {

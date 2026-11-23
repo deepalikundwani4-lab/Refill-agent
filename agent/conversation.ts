@@ -14,7 +14,7 @@ import {
   FailureTracker, GENERIC_VERIFY_FAILURE, MAX_ATTEMPTS_PER_CONVERSATION, prepareFactors,
 } from "./identity.js";
 import { matchMedication, type MedSummary } from "./medmatch.js";
-import { MSG, claimsPharmacyChange, claimsRefill, detectTrigger, formatDate } from "./safety.js";
+import { MSG, claimsPharmacyChange, claimsRefill, detectTrigger, formatDate, handoffMessage } from "./safety.js";
 import { UpstreamError, type DirectoryEntry, type Ehr, type PharmacyDirectory } from "./upstream.js";
 import { ModelConfigError, type CallModel } from "./model.js";
 
@@ -686,7 +686,7 @@ export class Engine {
     hand_off: async (conv, input, turn) => {
       const reason = typeof input.reason === "string" ? input.reason : "other";
       this.escalate(conv, `model:${reason}`);
-      turn.notes.push(MSG.handoff);
+      turn.notes.push(handoffMessage(reason));
       return { status: "handed_off" };
     },
   };
