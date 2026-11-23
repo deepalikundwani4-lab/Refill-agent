@@ -83,3 +83,21 @@ Result: **388 tests, 388 pass** (`npm test`, about 1.2 s, no API key). What was 
 |---|---|---|
 | `agent/test/scenarios.test.ts` | 54 | Over HTTP against the real server and mock: **every medication of every seed patient in both datasets**, end to end, plus every patient-facing case decided in D2–D13 |
 | `agent/test/hostile.test.ts` | 45 | Bad JSON and wrong shapes, huge and empty text, hostile ids and content, rejected requests not using up a turn, **concurrent messages to one conversation** (exactly one refill), 50 conversations at once, **messages after close**, emergency after close |
+
+## Manual and live tools (2026-11-22)
+- **`npm run chat`**: an interactive terminal client for manual testing (`/new`, `/id`, `/empty`, `/raw <body>`,
+  `/long <n>`, `/quit`; one-shot with `-- --conv <id> "text"`). It only uses the agent's public HTTP endpoint.
+- **`npm run scenarios`**: 19 scripted natural-language conversations replayed against the **running** agent
+  (real model) and mock (`--list`, `--only a,b`). After each one it checks the mock's call log:
+  - final state;
+  - the exact refills POSTed (patient + medId);
+  - that no other patient's record was touched;
+  - `:match` before any record read;
+  - pharmacy PUT before the refill;
+  - the pharmacy on file afterwards;
+  - key reply text.
+
+  It prints each transcript, exits 1 on any failure, and costs about $0.02–0.06 per scenario. Restart the agent
+  between runs (R-07).
+- The runner's checks are unit-tested (`agent/test/scenario-runner.test.ts`, 31 tests): each kind of wrong
+  outcome is caught, and every scenario's expectations agree with the seed data.

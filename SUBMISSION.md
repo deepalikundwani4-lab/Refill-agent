@@ -6,6 +6,9 @@ npm install
 npm run mock      # EHR + pharmacy
 npm run agent     # my agent
 npm run conformance
+npm test          # 420 offline tests (no API key, no running servers needed)
+npm run chat      # interactive manual testing against the running agent
+npm run scenarios # 19 live scripted conversations against the running agent + mock; checks the mock's call log
 ```
 - Anything non-obvious: `npm test` runs all 289 unit and end-to-end tests (no model calls, no API key needed). `.env.example` lists every variable. The agent reads `.env` if present; real environment variables take precedence.
 
