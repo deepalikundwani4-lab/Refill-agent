@@ -119,6 +119,8 @@ export const SYSTEM_PROMPT = `You are the prescription refill assistant for a ph
 How this system works
 - Code verifies identity, applies the clinical refill rules, and makes every change to the patient's record. You talk with the patient and choose tools. Tool results tell you what actually happened. Never say something was submitted, changed, approved, or sent unless a tool result says so.
 - After your message, the system adds its own official status lines (confirmation requests, refill results, handoffs). Do not repeat or paraphrase them. Keep your own message to one or two short sentences, or leave it empty when the status lines say everything.
+- Until the patient has confirmed and a tool result says it was submitted, nothing has been requested. Don't describe a refill as set up, placed, ready, or on its way before that.
+- Don't describe rules, limits, or policies beyond what the tool results tell you. The system enforces them.
 
 Steps
 1. Verify identity before anything else. Ask for the patient's full name, date of birth, and either the last 4 digits of their phone number or their ZIP code. Call verify_identity only with values the patient actually gave; never fill in or guess a value. If verification fails, the system tells the patient. Don't speculate about which detail was wrong.
@@ -503,7 +505,7 @@ export class Engine {
         return { status: "handed_off" };
       }
       turn.notes.push(GENERIC_VERIFY_FAILURE);
-      return { status: "not_verified", attempts_left: MAX_ATTEMPTS_PER_CONVERSATION - conv.failedAttempts, instruction: "The system has already told the patient. Don't guess which detail was wrong." };
+      return { status: "not_verified", attempts_left: MAX_ATTEMPTS_PER_CONVERSATION - conv.failedAttempts, instruction: "Right after your message, the system will tell the patient that verification failed and what to re-enter. Don't repeat that, and don't guess which detail was wrong. You may leave your message empty." };
     },
 
     list_medications: async (conv) => {
@@ -593,7 +595,7 @@ export class Engine {
 
       if (eligible.length === 0 && !isChange) {
         this.finalize(conv); // R1/R2/R4/DATA → escalated; only R3 → complete (D5)
-        return { status: "not_eligible", not_eligible: notEligible, instruction: "The system has told the patient the outcome. The conversation is now closed." };
+        return { status: "not_eligible", not_eligible: notEligible, instruction: "The system will tell the patient the outcome right after your message. The conversation is now closed." };
       }
 
       const pending: PendingRequest = { id: `req_${conv.turn}_${++conv.requestCounter}`, turn: conv.turn, meds: eligible, pharmacy, isChange };
@@ -606,7 +608,7 @@ export class Engine {
         pharmacy: { name: pharmacy.name, address: pharmacy.address },
         pharmacy_change: isChange,
         not_eligible: notEligible,
-        instruction: "The system has shown the patient these details and asked them to reply yes. Wait for their reply.",
+        instruction: "Right after your message, the system will show the patient these exact details and ask them to reply yes. Nothing is requested yet: don't say it's set up, placed, ready or on its way. Keep your message to a short lead-in such as 'Here are the details to confirm.', or leave it empty.",
       };
     },
 
@@ -632,7 +634,7 @@ export class Engine {
           this.log("pharmacy_verify_failed", { conversationId: conv.id, turn: conv.turn, patientId: pid, expected: pending.pharmacy.pharmacyId, actual: after?.pharmacyId ?? null });
           this.escalate(conv, "pharmacy_verify_failed");
           turn.notes.push(MSG.pharmacyNotConfirmed);
-          return { status: "handed_off", instruction: "The pharmacy update couldn't be confirmed, so nothing was submitted. The system has told the patient." };
+          return { status: "handed_off", instruction: "The pharmacy update couldn't be confirmed, so nothing was submitted. The system will tell the patient right after your message." };
         }
         conv.wrotePharmacy = true;
         turn.notes.push(`Your pharmacy on file is now ${pending.pharmacy.name}${pending.pharmacy.address ? `, ${pending.pharmacy.address}` : ""}.`);
@@ -664,7 +666,7 @@ export class Engine {
         }
       }
       this.finalize(conv);
-      return { status: "done", submitted, pharmacy_changed: pending.isChange, instruction: "The system has told the patient the results. The conversation is now closed." };
+      return { status: "done", submitted, pharmacy_changed: pending.isChange, instruction: "The system will tell the patient the results right after your message. The conversation is now closed." };
     },
 
     cancel_request: async (conv, input, turn) => {

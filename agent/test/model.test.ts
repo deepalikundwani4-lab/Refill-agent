@@ -73,3 +73,15 @@ describe("credentials", () => {
     }
   });
 });
+
+describe("prompt and tool-result wording (live findings B11)", () => {
+  test("tool results never tell the model the patient was ALREADY told (status lines come after its message)", () => {
+    const src = readFileSync(new URL("../conversation.ts", import.meta.url), "utf8");
+    assert.doesNotMatch(src, /system has (already )?(told|shown)/i);
+  });
+  test("the system prompt forbids pre-confirmation success wording and invented rules", () => {
+    assert.match(SYSTEM_PROMPT, /nothing has been requested/);
+    assert.match(SYSTEM_PROMPT, /set up, placed, ready, or on its way/);
+    assert.match(SYSTEM_PROMPT, /Don't describe rules, limits, or policies/);
+  });
+});
